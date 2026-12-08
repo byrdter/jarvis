@@ -8,10 +8,22 @@ PY=/opt/homebrew/bin/python3
 "$PY" "$HERE/ingest-library.py"
 "$PY" "$HERE/yt-transcribe.py"
 # Laptop Claude memory -> the brain, so the server sees it too (copies only; never deletes).
-MEM="$HOME/Dropbox/jarvis-private/claude-memory/jarvis/memory"
-rsync -a --include='*.md' --exclude='*' "$MEM/" "$HOME/code/jarvis-brain/raw/claude-memory/" \
-  && echo "$(date '+%F %T') memory copy ok" \
-  || echo "$(date '+%F %T') memory copy FAILED (launchd may be denied Dropbox access; see reference_launchd_tcc_and_storage)"
+MEM=""
+for candidate in \
+  "$HOME/Library/CloudStorage/Dropbox/jarvis-private/claude-memory/jarvis/memory" \
+  "$HOME/Dropbox/jarvis-private/claude-memory/jarvis/memory"; do
+  if [ -d "$candidate" ]; then
+    MEM="$candidate"
+    break
+  fi
+done
+if [ -n "$MEM" ]; then
+  rsync -a --include='*.md' --exclude='*' "$MEM/" "$HOME/code/jarvis-brain/raw/claude-memory/" \
+    && echo "$(date '+%F %T') memory copy ok ($MEM)" \
+    || echo "$(date '+%F %T') memory copy FAILED (launchd may be denied Dropbox access; see reference_launchd_tcc_and_storage)"
+else
+  echo "$(date '+%F %T') memory copy skipped (no Dropbox claude-memory folder found)"
+fi
 bash "$HOME/code/jarvis-brain/scripts/brain-sync.sh" || true
 "$PY" "$HERE/brain-ask.py" index || true
 exit 0

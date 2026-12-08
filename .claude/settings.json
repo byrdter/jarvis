@@ -1,5 +1,4 @@
 {
-  "bypassPermissions": true,
   "env": {
     "enableToolSearch": true
   },

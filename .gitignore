@@ -331,6 +331,7 @@ REORGANIZATION-*.md
 agent-sdk/
 
 # Claude Code runtime state (per-machine, never commit)
+.claude/settings.local.json
 .claude/worktrees/
 .claude/scheduled_tasks.lock
 .claude/skills/
@@ -396,3 +397,9 @@ raw/wsm/
 .env
 .env.*
 !.env.example
+
+# Generated video ratchet outputs, lock files, and scratch workspace
+.agents/skills/jarvis-video-production/tools/ratchet/candidates-*.csv
+.agents/skills/jarvis-video-production/tools/ratchet/classified-*.csv
+.beads.gate.lock
+tmp/

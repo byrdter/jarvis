@@ -11,6 +11,8 @@ Blocks:
      shutdown).
 Self-test: guard.py --test
 """
+from __future__ import annotations
+
 import json
 import os
 import re

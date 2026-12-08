@@ -17,6 +17,9 @@ Usage: brain-ask.py index
 Env:   BRAIN_ASK_MODEL (default qwen3.8:27b), JARVIS_BRAIN (default ~/code/jarvis-brain)
 
 Stdlib only. Nothing leaves the machine: Ollama runs on localhost and the page binds to 127.0.0.1."""
+from __future__ import annotations
+
+import fcntl
 import json
 import math
 import os
@@ -113,34 +116,36 @@ def load_index() -> dict:
 
 def update_index(quiet: bool = False) -> dict:
     """Re-embed only files whose modification time changed; drop files that are gone."""
-    idx = load_index()
-    params = {"chars": MAX_CHARS, "embed": EMBED}
-    if idx.get("params") != params:
-        idx = {"files": {}, "chunks": []}
-    seen, changed = {}, []
-    for f in brain_files():
-        rel = str(f.relative_to(BRAIN))
-        seen[rel] = f.stat().st_mtime
-        if idx["files"].get(rel) != seen[rel]:
-            changed.append(f)
-    gone = set(idx["files"]) - set(seen)
-    if not changed and not gone:
-        return idx
-    drop = gone | {str(f.relative_to(BRAIN)) for f in changed}
-    keep = [c for c in idx["chunks"] if c["file"] not in drop]
-    new = [c for f in changed for c in chunks(f)]
-    if new:
-        vecs = embed([f"search_document: {c['label']}\n{c['text']}" for c in new])
-        for c, v in zip(new, vecs):
-            c["vec"] = [round(x, 5) for x in v]
-    idx = {"params": params, "files": seen, "chunks": keep + new}
     INDEX.parent.mkdir(parents=True, exist_ok=True)
-    tmp = INDEX.with_suffix(f".tmp{os.getpid()}")  # two searches at once mustn't share a temp file
-    tmp.write_text(json.dumps(idx))
-    tmp.replace(INDEX)
-    if not quiet:
-        print(f"indexed {len(changed)} changed file(s), removed {len(gone)}; {len(idx['chunks'])} sections total")
-    return idx
+    with open(INDEX.with_suffix(".lock"), "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        idx = load_index()
+        params = {"chars": MAX_CHARS, "embed": EMBED}
+        if idx.get("params") != params:
+            idx = {"files": {}, "chunks": []}
+        seen, changed = {}, []
+        for f in brain_files():
+            rel = str(f.relative_to(BRAIN))
+            seen[rel] = f.stat().st_mtime
+            if idx["files"].get(rel) != seen[rel]:
+                changed.append(f)
+        gone = set(idx["files"]) - set(seen)
+        if not changed and not gone:
+            return idx
+        drop = gone | {str(f.relative_to(BRAIN)) for f in changed}
+        keep = [c for c in idx["chunks"] if c["file"] not in drop]
+        new = [c for f in changed for c in chunks(f)]
+        if new:
+            vecs = embed([f"search_document: {c['label']}\n{c['text']}" for c in new])
+            for c, v in zip(new, vecs):
+                c["vec"] = [round(x, 5) for x in v]
+        idx = {"params": params, "files": seen, "chunks": keep + new}
+        tmp = INDEX.with_suffix(f".tmp{os.getpid()}")  # two searches at once mustn't share a temp file
+        tmp.write_text(json.dumps(idx))
+        tmp.replace(INDEX)
+        if not quiet:
+            print(f"indexed {len(changed)} changed file(s), removed {len(gone)}; {len(idx['chunks'])} sections total")
+        return idx
 
 
 def words(s: str) -> set[str]:

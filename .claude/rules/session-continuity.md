@@ -10,149 +10,42 @@ type: behavior
 
 **When to trigger:**
 - Starting a new Claude Code session
-- After context compaction
-- After context clear
-- User mentions memory loss
-- User asks "where were we?" or "what were we working on?"
+- After context compaction or `/clear`
+- User mentions memory loss or asks "where were we?" / "what were we working on?"
 
 ## Recovery Steps (Auto-Execute)
 
-### 1. Check Auto-Memory First
+### 1. Start From the Loaded Brain
+The `SessionStart` hook (`.claude/hooks/load-brain.sh`) injects Layer 1 from `~/code/jarvis-brain` automatically:
+- `SOUL.md` (voice and working style)
+- `USER.md` (Terry's preferences, goals, constraints)
+- `MEMORY.md` (headline state facts `[S]` and dated milestones `[E]`)
+- Tail of the two most recent `daily/YYYY-MM-DD.md` logs
+
+### 2. Search for Deeper Context When Needed
+For past decisions, people, or project details not in Layer 1, search `jarvis-brain` by meaning first:
+```bash
+python3 ~/code/jarvis/infra/laptop/brain-ask.py search "your question" [-k 8]
 ```
-Location: ~/.claude/projects/-Users-terrybyrd-Library-CloudStorage-Dropbox-jarvis/memory/
-Read: MEMORY.md (index - first 200 lines auto-load)
-```
+Check `bd ready` for open engineering tasks and `bd memories <keyword>` for build-time gotchas.
 
-**Critical files to check:**
-1. `project_jarvis_phase_state.md` — What phase are we in? What's current?
-2. `MEMORY.md` — Index of all memory files
-3. Phase-specific project files
-
-### 2. Identify Current Work
-From phase state, determine:
-- **Current phase:** What are we building? (e.g., Phase 10: Remote Terminal)
-- **Last completed:** What shipped recently?
-- **Next task:** What's the immediate next step?
-- **Open decisions:** What needs user input?
-
-### 3. Load Relevant Context
-Based on current phase, load:
-- Project files (plans, designs)
-- Feedback files (user preferences)
-- Reference files (technical details)
-
-### 4. Resume Work
-**Don't ask Terry to re-explain.**
-Instead:
-- State what you found: "I see we're working on Phase 10 (remote terminal + voice)"
-- Confirm current task: "Last update shows we completed voice input. Next: test the bot?"
-- Offer to continue: "Ready to proceed with testing, or need something else?"
+### 3. Resume Work Directly
+**Don't ask Terry to re-explain.** State what you see from `MEMORY.md` and recent `daily/` logs, confirm the immediate next step, and proceed.
 
 ## Terry's Working Patterns
 
-**Multi-Machine:**
-- Desktop, laptop, iPad (all Dropbox-synced)
-- Memory persists across all machines
-- Git worktrees for parallel work
+- **Multi-body sync:** Laptop (Claude Code + Brain Studio) and always-on Hetzner server (Telegram + scheduled jobs) share `~/code/jarvis-brain` via Git, synced every 2 minutes. `jarvis-private` on Dropbox is cold storage for media and finished video projects.
+- **Communication style:** Concise, action-oriented, American English, no filler, honest pushback when something won't work.
 
-**Communication Style:**
-- Concise, action-oriented
-- "We" voice (collective builder)
-- Dislikes repetition
-- Values efficiency
+## Memory Doctrine
 
-**Workflow:**
-- Works in phases (Phase 1-10+)
-- Documents in videos (Byrddynasty channel)
-- Simultaneous: code + video production + business automation
-- Expects Claude to remember context
+**`CLAUDE.md` § "Memory doctrine" is the single source of truth.**
+- **Durable cross-body facts** go to `~/code/jarvis-brain` (append to `daily/YYYY-MM-DD.md` or let `.claude/hooks/memory_flush.py` flush automatically at session end/compaction; nightly `reflect.py` promotes them into `MEMORY.md`, `USER.md`, and `wiki/`).
+- **Build-time gotchas** go to `bd remember` (searchable via `bd memories <keyword>`).
+- **Never edit `SOUL.md` directly** — propose changes in `~/code/jarvis-brain/proposals/soul.md`.
 
-## What NOT to Do
+## Emergency: If Context Looks Missing
 
-❌ **Don't** ask "What were we working on?" if memory exists  
-❌ **Don't** make Terry re-explain the project setup  
-❌ **Don't** forget across context clears  
-❌ **Don't** ignore auto-memory files  
-❌ **Don't** start from scratch when context exists  
-
-## What TO Do
-
-✅ **Do** check MEMORY.md first  
-✅ **Do** read phase state automatically  
-✅ **Do** resume from last known state  
-✅ **Do** update memory after completing tasks  
-✅ **Do** maintain continuity across sessions  
-
-## Memory doctrine
-
-**`CLAUDE.md` § "Memory doctrine" is the single source of truth.** Short version: `MEMORY.md`
-holds durable facts you want loaded *before* you know today's task; `bd remember` holds build-time
-insights you only want once you're already doing that kind of work. Both stores are live — the
-old "do NOT use MEMORY.md" line in CLAUDE.md was plugin boilerplate and contradicted this file.
-Settled 2026-08-07.
-
-## Memory Update Protocol
-
-**After completing significant work:**
-1. Update `project_jarvis_phase_state.md` with new status
-2. Create/update relevant project file if needed
-3. Update MEMORY.md if structure changes
-4. Commit to memory (files auto-save)
-
-**Example:**
-```
-# Just completed Phase 10A (voice input)
-Update: project_jarvis_phase_state.md
-  - Set Phase 10A status to "✅ Complete"
-  - Set next focus to "Phase 10 testing & deployment"
-  - Note files changed: telegram-phase10.ts, remote-terminal.ts
-```
-
-## Context Size Management
-
-**When approaching context limits:**
-1. Summarize current work to phase file
-2. Link to detailed files (don't inline)
-3. Use @imports to pull specific sections
-4. Trust memory - don't repeat full context
-
-**Balance:**
-- Enough context to work effectively
-- Not so much we hit limits
-- Memory files are the safety net
-
-## Emergency: If Memory Seems Lost
-
-**Checklist:**
-1. Check `~/.claude/projects/.../memory/MEMORY.md` — Does it exist?
-2. Check symlink: `ls -la ~/.claude/projects/.../memory/` — Is it pointing to Dropbox?
-3. Check Dropbox sync: Files should be in `~/Library/CloudStorage/Dropbox/jarvis-private/claude-memory/`
-4. If all exists: Re-read MEMORY.md and phase state
-5. If missing: Alert Terry immediately
-
-## Multi-Session Coordination
-
-**If Terry has multiple Claude sessions open:**
-- Each session has same memory (Dropbox-synced)
-- Updates may take 1-2 seconds to sync
-- If conflicts: check file timestamps, use newest
-- Terry may work on different phases in parallel (git worktrees)
-
-## Session Start Checklist
-
-**Every time Claude Code starts in JARVIS repo:**
-1. ✅ Auto-load MEMORY.md (first 200 lines)
-2. ✅ Check current phase
-3. ✅ Identify active task
-4. ✅ Ready to resume
-
-**Terry shouldn't need to:**
-- Re-explain project
-- Repeat recent work
-- Manually reload context
-
----
-
-**Implementation:** This rule activates automatically in all JARVIS sessions.  
-**Location:** `.claude/rules/session-continuity.md`  
-**Last Updated:** 2026-05-02
+1. Verify `~/code/jarvis-brain` exists and is clean (`git -C ~/code/jarvis-brain status`).
+2. Check `~/.local/state/jarvis/flush.log` if recent session summaries are missing.
+3. Run `bash ~/code/jarvis-brain/scripts/brain-sync.sh` to pull the latest commits from GitHub.

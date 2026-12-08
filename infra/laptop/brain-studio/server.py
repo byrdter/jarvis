@@ -20,6 +20,8 @@ down, a keyword score over the galaxy stands in.
 Binds to 127.0.0.1 only: the page holds excerpts of private notes. Stdlib only.
 Usage: server.py [--port 4700] [--model sonnet]
 """
+from __future__ import annotations
+
 import atexit
 import importlib.util
 import json

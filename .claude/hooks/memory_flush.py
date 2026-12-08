@@ -14,6 +14,8 @@ SessionEnd and the nightly sweep never write the same conversation twice.
 Recursion guard: runs started by JARVIS's own jobs set CLAUDE_INVOKED_BY, and those are skipped. The
 summary call itself sets it too, uses no tools, and isn't saved as a session.
 """
+from __future__ import annotations
+
 import fcntl
 import json
 import os

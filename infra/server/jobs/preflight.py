@@ -9,7 +9,7 @@ import sys
 import time
 from datetime import timedelta
 
-from jarvis_jobs import CFG, STATE, TG_DIR, log, now_local, read_state, write_state, tg_send
+from jarvis_jobs import CFG, ENGINE, STATE, TG_DIR, log, now_local, read_state, write_state, tg_send
 
 JOB = "preflight"
 
@@ -32,9 +32,17 @@ def checks() -> list[tuple[str, bool, str]]:
     out.append(("Brain synced in the last 10 min", age < 600, f"{int(age)}s ago" if age < 1e9 else "never"))
 
     for t in ("jarvis-brain-sync", "jarvis-heartbeat", "jarvis-brief", "jarvis-preflight",
-              "jarvis-chat-watchdog", "jarvis-intake", "jarvis-reflect"):
+              "jarvis-chat-watchdog", "jarvis-intake", "jarvis-reflect",
+              "jarvis-audit", "jarvis-brain-index"):
         st = sh("systemctl", "--user", "is-active", f"{t}.timer").stdout.strip()
         out.append((f"{t} timer on", st == "active", st))
+
+    ollama_st = sh("systemctl", "--user", "is-active", "ollama.service").stdout.strip()
+    out.append(("Ollama embeddings service running", ollama_st == "active", ollama_st))
+
+    guard = sh("python3", str(ENGINE / ".claude/hooks/guard.py"), "--test")
+    out.append(("Security guard self-test passes", guard.returncode == 0,
+                (guard.stdout or guard.stderr).strip().splitlines()[-1] if (guard.stdout or guard.stderr).strip() else f"rc={guard.returncode}"))
 
     intake = read_state("intake", {})
     yesterday = (now_local().date() - timedelta(days=1)).isoformat()
