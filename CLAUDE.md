@@ -10,93 +10,103 @@ building and testing AI apps and capabilities, and teaching non-coders to do the
 `docs/jarvis-2.0/PLAN.md`). Identity lives in `~/code/jarvis-brain/SOUL.md`, loaded by the SessionStart hook.
 The investment lane (Asset Revesting skills, market data) and other dropped lanes are in [`archive/`](archive/README.md).
 
-## Architecture
+## Architecture (JARVIS 2.0)
+
+Two Git repos, split by role: the **engine** (code, public) and the **brain** (memory, private). Every
+JARVIS body runs the same engine against the same brain.
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                    CLAUDE CODE (Brain)                       │
-│                                                              │
-│  Uses: Context System + Skills + Hooks + CLI Tools/MCP      │
-└─────────────────────────────────┬───────────────────────────┘
-                                  │
-                    ┌─────────────┼─────────────┐
-                    ▼             ▼             ▼
-              [Market Data]  [Database]   [Brokerage]
-                    │             │             │
-                    └─────────────┼─────────────┘
-                                  ▼
-                    ┌─────────────────────────────┐
-                    │   Full-Stack-Foundations    │
-                    │   (Future: Voice + Dashboard)│
-                    └─────────────────────────────┘
+        LAPTOP (Claude Code, Brain Studio)          HETZNER SERVER (always on, Tailscale only)
+        ┌──────────────────────────────┐            ┌──────────────────────────────────────┐
+        │ Claude Code sessions         │            │ Telegram chat (jarvis-chat.service)  │
+        │ Brain Studio :4700 (voice,   │            │ systemd timers: collect 07:00,       │
+        │   3D galaxy, local TTS)      │            │   curate, brief 10:00, reflect 03:00,│
+        │ hourly: yt-transcribe,       │            │   audit Sun 04:00, brain index       │
+        │   library ingest             │            │ Ollama (nomic-embed-text)            │
+        └───────┬──────────────┬───────┘            └────────┬──────────────────┬──────────┘
+                │              │                             │                  │
+                │   ~/code/jarvis (engine, public)  ◄── git pull + install.sh ──┘
+                │   github.com/byrdter/jarvis                    │
+                │                                                │
+                └──► ~/code/jarvis-brain (memory, private) ◄─────┘
+                     synced every 2 min on both machines (brain-sync)
+
+        ~/Library/CloudStorage/Dropbox/jarvis-private = cold storage (media, finished video projects)
 ```
 
 ## Path Conventions
 
-Documentation in this repo references two roots via placeholders:
+Documentation in this repo references three roots via placeholders:
 
 - `${JARVIS_HOME}` = `~/code/jarvis` (this public repo, github.com/byrdter/jarvis; moved out of Dropbox 2026-11-09, never put it back in a synced folder)
-- `${JARVIS_PRIVATE}` = `~/Library/CloudStorage/Dropbox/jarvis-private` (private peer directory, not on GitHub)
+- `${JARVIS_BRAIN}` = `~/code/jarvis-brain` (private GitHub repo; **active memory**, shared by laptop and server)
+- `${JARVIS_PRIVATE}` = `~/Library/CloudStorage/Dropbox/jarvis-private` (**cold storage** only: media, finished video projects, old context; not on GitHub)
 
 When you see those placeholders in any SKILL.md or doc, substitute mentally before navigating.
 
-## Critical: Context System
+## Memory: the brain is active, `jarvis-private` is cold
 
-**ALWAYS** read `${JARVIS_PRIVATE}/context/CLAUDE.md` at the start of every session. This file orchestrates the entire context system including:
-- Memory (learnings, preferences, work status)
-- Projects (investments, future domains)
-- Tools (CLI tools, MCP servers)
-
-The context system uses **progressive disclosure** - only read detailed context when needed for the current task.
+- **`${JARVIS_BRAIN}` is where JARVIS remembers.** The SessionStart hook (`.claude/hooks/load-brain.sh`)
+  loads `SOUL.md`, `USER.md`, `MEMORY.md` and the two newest `daily/` logs. Search deeper by meaning with
+  `brain-ask.py` (see "Searching the brain" below). Saving is automatic (see "Automatic memory" below).
+- **`${JARVIS_PRIVATE}` is cold storage.** Do not read `context/CLAUDE.md` or update
+  `context/memory/work-status.md` there; those files are retired. Go there only for media or an old video
+  project.
+- Where each kind of fact goes: "Memory doctrine" below.
 
 ## Directory Structure
 
 ```
-jarvis/                          # Public GitHub repository
+~/code/jarvis/                   # ENGINE: public GitHub repo
 ├── CLAUDE.md                    # This file - project guidelines
 ├── README.md                    # Setup, tech stack, getting started
 ├── .claude/
 │   ├── settings.json            # Claude Code settings
-│   └── hooks/                   # Behavioral steering
-├── ecosystem/                   # Core framework
+│   ├── rules/                   # Auto-loaded rules (session continuity)
+│   └── hooks/                   # load-brain.sh, memory_flush.py, guard.py
+├── .agents/skills/              # Canonical skills (jarvis-video-production, ...)
+├── agent-sdk/                   # Agent SDK code
 ├── skills/                      # Educational example skills
 ├── cli-tools/                   # Custom tools
-├── infra/server/                # Always-on Hetzner server: services, timers, jobs
+├── infra/laptop/                # brain-ask.py, brain-studio/, hourly.sh, launchd plists
+├── infra/server/                # Always-on Hetzner server: services, timers, jobs/ (+ preflight.py)
+├── docs/jarvis-2.0/             # PLAN.md, SERVER-PLAN.md
+├── asset-library/               # Video asset library (assets.db)
 └── archive/                     # Dropped lanes, kept for reference (nothing deleted)
 
-../jarvis-private/               # Private data (not on GitHub)
-├── context/
-│   ├── CLAUDE.md                # Context system orchestrator
-│   ├── memory/                  # Persistent learnings
-│   ├── projects/                # Domain-specific context
-│   └── tools/                   # CLI/MCP documentation
-├── apps/                        # Your work products
-├── reports/                     # Generated reports
-└── logs/                        # Execution logs
+~/code/jarvis-brain/             # BRAIN: private GitHub repo, synced every 2 min
+├── SOUL.md                      # Who JARVIS is (Terry edits only)
+├── USER.md · MEMORY.md          # Terry, and headline state [S] / milestones [E]
+├── daily/                       # Per-day session summaries (auto)
+├── wiki/                        # Curated knowledge (rules: wiki/CURATION.md)
+├── raw/                         # Sources, library text, copied Claude memory
+├── audits/                      # Weekly audit (proposals/soul.md appears when reflection suggests a change)
+└── scripts/brain-sync.sh        # Commit + pull + push
+
+~/Library/CloudStorage/Dropbox/jarvis-private/   # COLD STORAGE (not on GitHub)
 ```
 
 ## Core Principles
 
 ### 1. Progressive Disclosure
-- Don't read all context upfront
-- Read detailed files only when needed for the current task
-- Use `glob` and `grep` to find specific information
+- Don't read all context upfront; the hook already loads the essentials
+- Search the brain (`brain-ask.py`) or grep only when the task needs it
 
 ### 2. Memory Management
-- Update `../jarvis-private/context/memory/work-status.md` after completing tasks
-- Create new learnings in `../jarvis-private/context/memory/learnings.md`
-- Respect user preferences in `../jarvis-private/context/memory/user-preferences.md`
+- Let the hooks save session memory to `${JARVIS_BRAIN}/daily/`; nightly reflection promotes it
+- Durable cross-body facts belong in the brain; build-time gotchas go in `bd remember`
+- Respect Terry's preferences in `${JARVIS_BRAIN}/USER.md`; never edit `SOUL.md`
 
 ### 3. Skill Execution
-- Skills are in `skills/` directory
+- Skills are in `.agents/skills/` and `skills/`
 - Always read `SKILL.md` before executing a skill
 - Follow design requirements exactly
 - Produce high-quality, detailed outputs
 
 ### 4. Human-in-the-Loop
-- Always confirm before executing trades or financial actions
+- Confirm before sending, deleting or spending anything (see "Email, calendar, Drive" below)
 - Present analysis and recommendations, await approval
-- Log all decisions and rationale
+- Log decisions and rationale (the daily log captures them)
 
 ## Development Phases
 
@@ -110,9 +120,12 @@ Phases 0–3B are complete. Full details in [`PHASES-ARCHIVE.md`](PHASES-ARCHIVE
 | 2 | Apr 2026 | Agent SDK, vector search, Gmail/Calendar, $0 cost |
 | 3A | Apr 2026 | Persistent Bun server, CLI subprocess, 24/7 execution |
 | 3B | Apr 2026 | Daily reflection, morning briefings, auto-memory |
+| 2.0 | Nov 2026 | Brain repo, Hetzner server + Telegram, brain intake, archive of dropped lanes |
+| 2.0 face | Nov 2026 | Brain Studio v1 (2026-11-21/22): 3D galaxy, two-way voice, local TTS, screen view |
 
 **Current work:** JARVIS 2.0, `docs/jarvis-2.0/PLAN.md` §10.4. The always-on server (step 5) went live
-2026-11-15 (`docs/jarvis-2.0/SERVER-PLAN.md`); step 6 (archive lanes) done 2026-11-15; next is step 7 (dark factory on the VPS).
+2026-11-15 (`docs/jarvis-2.0/SERVER-PLAN.md`); step 6 (archive lanes) done 2026-11-15; Brain Studio v1
+(step 9, `infra/laptop/brain-studio/`) done 2026-11-22; next is step 7 (dark factory on the VPS).
 
 ## Language: American English, always (Terry, 2026-08-24)
 
@@ -229,7 +242,9 @@ skill is now a redirect to it. For one-off thumbnails/stills use `image-generati
 
 ## Key References
 
-- **Context recovery:** `../jarvis-private/context/memory/work-status.md`
+- **Context recovery:** `~/code/jarvis-brain/MEMORY.md` and the newest `daily/` logs (loaded by the SessionStart hook); `brain-ask.py search` for anything older
+- **JARVIS 2.0 plan and server:** `docs/jarvis-2.0/PLAN.md`, `docs/jarvis-2.0/SERVER-PLAN.md`; server health: `python3 ~/bin/jarvis-jobs/preflight.py`
+- **Brain Studio:** `infra/laptop/brain-studio/README.md`
 - **Archived lanes (investments, Camino, KeyAdvances, old phase docs):** [`archive/README.md`](archive/README.md)
 
 
