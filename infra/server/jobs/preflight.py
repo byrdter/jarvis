@@ -43,6 +43,9 @@ def checks() -> list[tuple[str, bool, str]]:
     guard = sh("python3", str(ENGINE / ".claude/hooks/guard.py"), "--test")
     out.append(("Security guard self-test passes", guard.returncode == 0,
                 (guard.stdout or guard.stderr).strip().splitlines()[-1] if (guard.stdout or guard.stderr).strip() else f"rc={guard.returncode}"))
+    fence_t = sh("python3", str(ENGINE / "infra/server/jobs/untrusted.py"), "--test")
+    out.append(("Untrusted-data fence self-test passes", fence_t.returncode == 0,
+                (fence_t.stdout or fence_t.stderr).strip().splitlines()[-1] if (fence_t.stdout or fence_t.stderr).strip() else f"rc={fence_t.returncode}"))
 
     intake = read_state("intake", {})
     yesterday = (now_local().date() - timedelta(days=1)).isoformat()

@@ -12,7 +12,8 @@ import json
 import re
 import subprocess
 
-from jarvis_jobs import BRAIN, ask_claude, log
+from jarvis_jobs import BRAIN, ask_claude, log, read_state, write_state
+from untrusted import injection_hits
 
 NEVER = ("SOUL.md", "daily/", "scripts/", ".gitignore", ".gitattributes")
 
@@ -24,6 +25,30 @@ def git(*args) -> subprocess.CompletedProcess:
 def changed_paths() -> set[str]:
     out = git("status", "--porcelain", "--untracked-files=all").stdout.splitlines()
     return {l[3:].split(" -> ")[-1].strip('"') for l in out if l.strip()}
+
+
+def added_lines(path: str) -> list[str]:
+    """Lines the model added to `path` (the whole file if it is new)."""
+    if git("ls-files", "--error-unmatch", path).returncode != 0:
+        try:
+            return (BRAIN / path).read_text(errors="replace").splitlines()
+        except OSError:
+            return []
+    diff = git("diff", "-U0", "--", path).stdout.splitlines()
+    return [l[1:] for l in diff if l.startswith("+") and not l.startswith("+++")]
+
+
+def flag_injections(job: str, paths: list[str]) -> list[dict]:
+    """Added lines that read like orders to an AI get a line in the morning brief. Not reverted:
+    pages about prompt injection quote such lines on purpose; Terry decides."""
+    flagged = [{"path": p, "lines": hits} for p in paths if (hits := injection_hits(added_lines(p)))]
+    if flagged:
+        log(job, "INJECTION TRIPWIRE: " + "; ".join(f"{f['path']}: {f['lines'][0]}" for f in flagged))
+        q = read_state("brief-queue", [])
+        write_state("brief-queue", q + [f"⚠️ {job} wrote text into {f['path']} that reads like an order to an AI: "
+                                        f"\"{f['lines'][0]}\". Check it, then say 'drop that' if it's planted."
+                                        for f in flagged])
+    return flagged
 
 
 def guarded_edit(job: str, prompt: str, allowed, marker: str, extra_dirs=(), commit_msg="",
@@ -58,6 +83,7 @@ def guarded_edit(job: str, prompt: str, allowed, marker: str, extra_dirs=(), com
             log(job, f"GUARD reverted out-of-bounds changes: {', '.join(reverted)}")
 
         kept = sorted(changed_paths() - before)
+        flagged = flag_injections(job, kept)
         if kept and commit:
             # Same lock as brain-sync.sh, so the two never commit at once.
             subprocess.run(["flock", "-w", "120", str(BRAIN / ".sync.lock"), "bash", "-c",
@@ -65,7 +91,7 @@ def guarded_edit(job: str, prompt: str, allowed, marker: str, extra_dirs=(), com
                             f'git commit -q -m {commit_msg!r} && '
                             f'(git pull -q --no-rebase --no-edit && git push -q)'],
                            capture_output=True, text=True, timeout=300)
-        result.update(kept=kept, reverted=reverted)
+        result.update(kept=kept, reverted=reverted, flagged=flagged)
         result.setdefault("error", None)
         return result
     finally:

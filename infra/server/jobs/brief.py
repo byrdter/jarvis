@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 
 from jarvis_jobs import (BRAIN, CFG, ENGINE, GOOGLE_READ, ask_claude, github_activity, log,
                          now_local, read_state, tg_send, write_state)
+from untrusted import RULE, fence, safe_links
 
 JOB = "brief"
 
@@ -73,6 +74,8 @@ Follow the Daily section of HEARTBEAT.md in your brain. Structure:
    section if nothing was added.
 Keep it under 2,000 characters. American English, friend's voice, no filler.
 
+{RULE}
+
 DATA
 Engine repo commits (jarvis) since {since}Z:
 {git_log(ENGINE, since)}
@@ -81,18 +84,23 @@ Brain repo commits (jarvis-brain) since {since}Z:
 {git_log(BRAIN, since)}
 
 GitHub issues/PRs from others on Terry's public repos:
-{chr(10).join(gh) or "(none)"}
+{fence("github", chr(10).join(gh))}
 
 Items the heartbeat queued for this brief:
-{chr(10).join(queued) or "(none)"}
+{fence("queued", chr(10).join(queued))}
 
 Wiki additions from the daily intake (collected and curated since the last brief):
-{added_txt}
+{fence("wiki-additions", added_txt)}
 
 Recent daily logs (tails):
 {daily_txt}
 """
     text = ask_claude(prompt, extra=["--allowedTools", GOOGLE_READ])
+    # Links may come only from code-built data (GitHub, curated wiki sources) or a meeting host.
+    # A link inside an email or a queued item stays in Gmail: JARVIS never relays it.
+    text, removed = safe_links(text, "\n".join([*gh, added_txt]))
+    if removed:
+        log(JOB, f"LINK GUARD removed {len(removed)} link(s) not in the data: {', '.join(removed)[:300]}")
     tg_send(text)
     send_watch_list()
     write_state(JOB, {"last_sent": today})
