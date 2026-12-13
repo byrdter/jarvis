@@ -22,7 +22,6 @@ sed "s#__HOME__#$HOME#" "$HERE/com.jarvis.brain-sync.plist" > "$DEST3"
 launchctl bootout "gui/$UID_/com.jarvis.brain-sync" 2>/dev/null || true
 launchctl bootstrap "gui/$UID_" "$DEST3"
 mkdir -p "$HOME/JARVIS-Library"
-# Local models run on the home Mac mini over Tailscale (set up 2026-12-12); brain-ask falls back to this Mac.
-mkdir -p "$HOME/.config/jarvis"
-[ -f "$HOME/.config/jarvis/ollama-url" ] || echo "http://terrys-mac-mini:11434" > "$HOME/.config/jarvis/ollama-url"
+# brain-ask uses this Mac's Ollama. To use the home Mac mini instead, put http://terrys-mac-mini:11434 in
+# ~/.config/jarvis/ollama-url. Measured 2026-12-13: the mini answers in ~43 s vs ~6 s here, so it stays local.
 echo "installed. Brain chat: http://localhost:8765. Drop documents in ~/JARVIS-Library/<creator>/. Logs: ~/Library/Logs/jarvis-*.log"
