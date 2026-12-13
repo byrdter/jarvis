@@ -14,9 +14,11 @@ Usage: brain-ask.py index
        brain-ask.py ask "what time does the morning brief go out?"
        brain-ask.py serve [--port 8765]
        brain-ask.py search "who is Ray Fu?" [-k 8] [--full]   (runs on the server too)
-Env:   BRAIN_ASK_MODEL (default qwen3.8:27b), JARVIS_BRAIN (default ~/code/jarvis-brain)
+Env:   BRAIN_ASK_MODEL (default qwen3.8:27b), JARVIS_BRAIN (default ~/code/jarvis-brain),
+       JARVIS_OLLAMA (default: ~/.config/jarvis/ollama-url, else http://localhost:11434)
 
-Stdlib only. Nothing leaves the machine: Ollama runs on localhost and the page binds to 127.0.0.1."""
+Stdlib only. Nothing leaves Terry's machines: Ollama runs on this Mac or the home Mac mini (over Tailscale),
+and the page binds to 127.0.0.1."""
 from __future__ import annotations
 
 import fcntl
@@ -31,7 +33,31 @@ from pathlib import Path
 
 BRAIN = Path(os.environ.get("JARVIS_BRAIN", Path.home() / "code/jarvis-brain"))
 INDEX = Path(os.environ.get("BRAIN_ASK_INDEX", Path.home() / ".local/share/jarvis/brain-index.json"))
-API = "http://localhost:11434/api"
+# Which Ollama to use. JARVIS_OLLAMA wins; else the one-line file ~/.config/jarvis/ollama-url (the laptop
+# points it at the home Mac mini, http://terrys-mac-mini:11434); else this machine. If that remote Ollama
+# can't be reached (no internet, mini off), fall back to this machine's own Ollama.
+LOCAL_OLLAMA = "http://localhost:11434"
+_URL_FILE = Path.home() / ".config/jarvis/ollama-url"
+OLLAMA = (os.environ.get("JARVIS_OLLAMA")
+          or (_URL_FILE.read_text().strip() if _URL_FILE.exists() else "")
+          or LOCAL_OLLAMA).rstrip("/")
+_pick = {"url": None, "at": 0.0}
+
+
+def ollama_url() -> str:
+    """The Ollama to talk to right now: the preferred one if it answers, else localhost. Rechecked each minute."""
+    import time
+    if OLLAMA == LOCAL_OLLAMA:
+        return OLLAMA
+    if _pick["url"] and time.time() - _pick["at"] < 60:
+        return _pick["url"]
+    try:
+        urllib.request.urlopen(f"{OLLAMA}/api/version", timeout=3).read()
+        url = OLLAMA
+    except Exception:
+        url = LOCAL_OLLAMA
+    _pick.update(url=url, at=time.time())
+    return url
 EMBED = "nomic-embed-text"
 MODEL = os.environ.get("BRAIN_ASK_MODEL", "qwen3.8:27b")
 TOP_K = int(os.environ.get("BRAIN_ASK_K", 8))
@@ -53,7 +79,7 @@ what when where which who why will with would you your about any all also been m
 
 
 def post(path: str, body: dict, timeout: int = 600):
-    req = urllib.request.Request(f"{API}/{path}", json.dumps(body).encode(),
+    req = urllib.request.Request(f"{ollama_url()}/api/{path}", json.dumps(body).encode(),
                                  {"Content-Type": "application/json"})
     return urllib.request.urlopen(req, timeout=timeout)
 
@@ -181,7 +207,7 @@ def search(idx: dict, question: str, k: int = TOP_K) -> list[dict]:
     return picked
 
 
-SYSTEM = """You are JARVIS, Terry Byrd's second brain, running on a local model on his laptop.
+SYSTEM = """You are JARVIS, Terry Byrd's second brain, running on a local model on his own computers.
 Answer ONLY from the numbered sources from his brain below, and cite every fact with its number, like [2].
 If the sources answer part of the question, give that part and say what they don't cover.
 If they don't answer it at all, reply exactly: The brain doesn't say.
@@ -250,7 +276,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
         if self.path == "/status":
             idx = load_index()
-            return self.send(200, json.dumps({"model": MODEL, "files": len(idx["files"]),
+            return self.send(200, json.dumps({"model": MODEL, "ollama": ollama_url(), "files": len(idx["files"]),
                                               "sections": len(idx["chunks"])}).encode(), "application/json")
         self.send(404, b"not found", "text/plain")
 
@@ -265,7 +291,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             hits = search(update_index(quiet=True), f"{prev} {question}".strip())
         except Exception as e:
-            return self.send(503, f"Ollama isn't answering ({e}). Is the Ollama app running?".encode(),
+            return self.send(503, f"Ollama isn't answering ({e}). Is the Mac mini (or this Mac's Ollama app) running?".encode(),
                              "text/plain")
         # Newline-delimited JSON: first the sources, then answer text as it's written.
         self.send_response(200)
@@ -290,7 +316,7 @@ def cmd_serve(port: int) -> int:
         update_index()
     except Exception as e:
         print(f"index not updated yet ({e}); will retry on the first question")
-    print(f"brain chat on http://localhost:{port}  (model {MODEL})", flush=True)
+    print(f"brain chat on http://localhost:{port}  (model {MODEL} via {ollama_url()})", flush=True)
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
     return 0
 
