@@ -287,7 +287,7 @@ def extract(code):
         text = re.sub(r"[ \t]+", " ", text).strip()
         head = (f"# {rec['title']}\n\n{'; '.join(rec['authors'])} ({rec['date'][:4]}). {rec['journal']} "
                 f"{rec['volume']}({rec['issue']}): {rec['pages']}. https://doi.org/{rec['doi']}\n"
-                f"Type: {rec['doc_type']}. Subjects: {', '.join(rec['subjects'])}. Licensed copy via the library (EBSCO); "
+                f"Type: {rec['doc_type']}. Subjects: {', '.join(rec['subjects'])}. Licensed copy via the library ({rec.get('via', 'EBSCO')}); "
                 f"personal research use only. Ontology nodes: {' '.join(nodes.get((rec['doi'] or '').lower(), [])) or 'untagged'}.\n\n**Abstract:** {rec['abstract']}\n\n---\n\n")
         out.write_text(head + text)
         n += 1
