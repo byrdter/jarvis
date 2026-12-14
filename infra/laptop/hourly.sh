@@ -3,7 +3,7 @@
 # 1. Library ingest first: quick, local, and doesn't need the network except for the brain sync.
 # 2. YouTube transcripts: needs the server and YouTube; skips quietly when offline.
 # 3. Brain: pull what the server wrote, then refresh the local search index (brain-ask.py).
-# 4. Library journal PDFs from EBSCO and Wiley (ebsco-fetch.py / wiley-fetch.py run-queue), side by side.
+# 4. Library journal PDFs from EBSCO, Wiley and Taylor & Francis (ebsco-fetch.py / publisher-fetch.py), side by side.
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PY=/opt/homebrew/bin/python3
 "$PY" "$HERE/ingest-library.py"
@@ -29,8 +29,9 @@ bash "$HOME/code/jarvis-brain/scripts/brain-sync.sh" || true
 "$PY" "$HERE/brain-ask.py" index || true
 # 4. Library journal PDFs (EBSCO): last, because a run can take most of an hour at human pace.
 #    Skips quietly with no queue; messages Terry on Telegram once a day if the window needs a sign-in.
-#    EBSCO and Wiley are different publishers, so they run side by side, each at its own human pace and cap.
+#    Different publishers, so they run side by side, each at its own human pace and daily cap.
 "$PY" -P "$HERE/ebsco-fetch.py" run-queue &
-"$PY" -P "$HERE/wiley-fetch.py" run-queue &
+"$PY" -P "$HERE/publisher-fetch.py" run-queue --publisher wiley &
+"$PY" -P "$HERE/publisher-fetch.py" run-queue --publisher tandf &
 wait
 exit 0

@@ -300,12 +300,13 @@ try to get around one. EBSCO names some journals differently (e.g. "Information 
 AM Annals, HBR and Management Science (the last two queued for AI papers only). SMJ, JMS, JMIS, JAIS, EJIS,
 Research Policy, SMR and CMR only link out to publisher sites; JSIS and MISQE aren't there.
 
-**Wiley journals (2026-12-14):** `infra/laptop/wiley-fetch.py` gets SMJ, JMS, ISJ, SEJ and JPIM straight from Wiley Online
-Library in the same window. The library's OpenAthens sign-in carries over, so there's no second sign-in. Crossref lists
-the articles; Wiley serves only each article page and its PDF, 20-40 s apart, at most 100 a day (counted apart from
-EBSCO's 150). `hourly.sh` runs both queues side by side. The queue is in `~/.config/jarvis/wiley.json`: add a Wiley
-journal by ISSN. It stops on any challenge page, exactly like the EBSCO fetcher. JMIS and EJIS (Taylor & Francis),
-Research Policy (Elsevier), JAIS (AIS) and SMR/CMR would each need their own fetcher.
+**Publisher journals (2026-12-14):** `infra/laptop/publisher-fetch.py` gets journals straight from the publisher in
+the same window: Wiley (SMJ, JMS, ISJ, SEJ, JPIM) and Taylor & Francis (JMIS, EJIS). The library's OpenAthens
+sign-in carries over, so there's no second sign-in. Crossref lists the articles; the publisher serves only each article
+page and its PDF, 20-40 s apart, at most 100 a day per publisher (counted apart from EBSCO's 150). `hourly.sh` runs
+EBSCO and each publisher side by side. Queues are in `~/.config/jarvis/publishers.json` under `queues.<publisher>`:
+add a journal by ISSN. Another publisher is one entry in `PUBLISHERS` (its article-page and PDF URL patterns). It stops
+on any challenge page, exactly like the EBSCO fetcher. Not yet covered: Research Policy (Elsevier), JAIS (AIS), SMR, CMR.
 
 ## Searching the brain (2026-11-17)
 
