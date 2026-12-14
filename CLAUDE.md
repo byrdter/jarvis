@@ -284,6 +284,21 @@ writes a `wiki/people/<creator>.md` page plus tools/concepts knowledge. Original
 is text only. Zubair's 16 packs are already in (`raw/sources/zubair/`, `wiki/people/zubair-trabzada.md`).
 If Terry hands a document over in chat instead, copy it into `~/JARVIS-Library/<creator>/`.
 
+## Library journals via EBSCO (2026-12-14)
+
+Full-text PDFs of top journals come from Terry's university library access, fetched by
+`infra/laptop/ebsco-fetch.py` through a dedicated, script-driven Chrome window (port 9333, profile
+`~/.local/share/jarvis/ebsco-chrome`; Terry's own Chrome is never touched). Terry signs in there by hand;
+everything else is automatic: `hourly.sh` runs `run-queue`, which works through the journal queue in
+`~/.config/jarvis/ebsco.json` at human pace (12-30 s apart, 150 PDFs/day cap, the library license bans
+bulk downloading), puts PDFs in `~/JARVIS-Research/licensed-pdfs/<CODE>/` and text in
+`jarvis-brain/raw/research/journals/<CODE>/`. When the window is closed or the sign-in has expired it messages
+Terry on Telegram once a day. **When Terry says "open EBSCO":** run `python3 -P infra/laptop/ebsco-fetch.py open`
+and tell him to click "Sign in to your institution" in that window. It stops on any challenge page; never
+try to get around one. In Business Source Premier only MISQ, AMJ, ASQ, AMR, AM Annals and HBR have PDFs;
+ISR, OS, SMJ and Management Science aren't there, and JMIS, JAIS, EJIS, Research Policy, SMR and McKinsey link
+out to publisher sites.
+
 ## Searching the brain (2026-11-17)
 
 To find something in `jarvis-brain` by meaning (a past decision, a person, "what did we say about X"),
