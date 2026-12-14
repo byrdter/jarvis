@@ -161,7 +161,7 @@ def fetch_journal(pg, journal, code, years, db="buh", types="", max_per_day=150,
         todo = [it for it in items if it["id"] not in have and (not types or set(it.get("docTypes") or []) & set(types.split(",")))]
         log(f"{code} {year}: {len(items)} items, {len(todo)} to fetch")
         for it in todo:
-            if ledger_count() >= max_per_day:
+            if not dry_run and ledger_count() >= max_per_day:
                 log(f"Daily cap of {max_per_day} PDFs reached; the next run resumes where this stopped.")
                 return "cap"
             url = pdf_link(it)

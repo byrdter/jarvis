@@ -295,9 +295,10 @@ bulk downloading), puts PDFs in `~/JARVIS-Research/licensed-pdfs/<CODE>/` and te
 `jarvis-brain/raw/research/journals/<CODE>/`. When the window is closed or the sign-in has expired it messages
 Terry on Telegram once a day. **When Terry says "open EBSCO":** run `python3 -P infra/laptop/ebsco-fetch.py open`
 and tell him to click "Sign in to your institution" in that window. It stops on any challenge page; never
-try to get around one. In Business Source Premier only MISQ, AMJ, ASQ, AMR, AM Annals and HBR have PDFs;
-ISR, OS, SMJ and Management Science aren't there, and JMIS, JAIS, EJIS, Research Policy, SMR and McKinsey link
-out to publisher sites.
+try to get around one. EBSCO names some journals differently (e.g. "Information Systems Research (INFORMS)"); search by ISSN
+(`IS 10477047`) when a name finds nothing. Business Source Premier has PDFs for AMR, ISR, OS, MISQ, AMJ, ASQ,
+AM Annals, HBR and Management Science (the last two queued for AI papers only). SMJ, JMS, JMIS, JAIS, EJIS,
+Research Policy, SMR and CMR only link out to publisher sites; JSIS and MISQE aren't there.
 
 ## Searching the brain (2026-11-17)
 
