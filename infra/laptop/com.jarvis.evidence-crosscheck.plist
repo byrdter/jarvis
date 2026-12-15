@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.jarvis.evidence-crosscheck</string>
+  <!-- Sundays at 05:00: Codex audits 15 evidence cards against their papers (never-checked cards first), so a second
+       model keeps checking Claude's extractions. Results: jarvis-brain/raw/research/evidence-cards/CROSSCHECK.md.
+       Messages Terry only if Codex disagrees with more than 1 in 5 cards that run (a sign extraction has drifted). -->
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string><string>-lc</string>
+    <string>python3 -P "$HOME/code/jarvis/infra/laptop/evidence-cards.py" crosscheck --sample 15 --alert</string>
+  </array>
+  <key>StartCalendarInterval</key><dict><key>Weekday</key><integer>0</integer><key>Hour</key><integer>5</integer><key>Minute</key><integer>0</integer></dict>
+  <key>StandardOutPath</key><string>__HOME__/Library/Logs/jarvis-evidence-crosscheck.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/Library/Logs/jarvis-evidence-crosscheck.log</string>
+  <key>Nice</key><integer>10</integer>
+</dict>
+</plist>

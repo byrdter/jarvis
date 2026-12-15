@@ -18,6 +18,12 @@ Usage:
   evidence-cards.py ingest  <raw.json>...                   validate + verify + write cards
   evidence-cards.py extract <openalex_id>... [--model opus] claude -p end to end (needs a valid login)
   evidence-cards.py review                                  rebuild REVIEW.md from the cards on disk
+  evidence-cards.py crosscheck [--sample N] [cards...]      a second model (Codex) audits cards against the paper
+
+Cross-check: Codex (a different model family, so it doesn't share Claude's blind spots) reads the paper and
+grades each sampled card: claim, effect size, design, sample, mechanism, boundaries, node fit. Results go
+to evidence-cards/crosscheck/<card>.json and CROSSCHECK.md. Never-checked cards go first, then the oldest
+checks. A card Codex disagrees with is flagged there; disagreements are re-read by Claude, not auto-fixed.
 """
 import argparse, datetime, glob, json, os, re, subprocess, sys, unicodedata
 from difflib import SequenceMatcher
@@ -32,11 +38,12 @@ OA_DIR = f"{RES}/ai-absorption/fulltext"
 LIC_DIR = f"{RES}/journals"
 CARDS = f"{RES}/evidence-cards"
 SCHEMA_VERSION = 1
+PROMPT_VERSION = 2   # 2 (2026-12-15): keep the paper's hedges, attribute cited work, expert_elicitation design
 MAX_CHARS = 180_000          # ~45k tokens; longer texts are cut (references usually sit at the end)
 
 DESIGNS = ["rct", "field_experiment", "lab_experiment", "natural_or_quasi_experiment", "panel_econometric",
            "cross_sectional_survey", "qualitative_case", "mixed_methods", "design_science",
-           "simulation_or_analytical_model", "meta_analysis", "systematic_review_or_meta_analysis", "narrative_review", "conceptual"]
+           "simulation_or_analytical_model", "expert_elicitation", "meta_analysis", "systematic_review_or_meta_analysis", "narrative_review", "conceptual"]
 STRONG = {"rct", "field_experiment", "natural_or_quasi_experiment", "meta_analysis"}
 MIDDLE = {"lab_experiment", "panel_econometric", "cross_sectional_survey", "mixed_methods", "qualitative_case",
           "design_science", "systematic_review_or_meta_analysis"}   # a review without pooled effects is not "high"
@@ -131,12 +138,20 @@ Rules:
    evidence (or, for a conceptual paper, a proposition it argues). Skip background claims the paper only cites.
    Prefer findings about adoption, implementation, absorption/assimilation, and impact of AI or digital technology.
 2. Write the claim in YOUR OWN plain words, max 40 words. Never copy sentences into the claim.
+   KEEP THE PAPER'S STRENGTH. If the paper says "can", "may", "might", "some", "in one department", or offers a
+   recommendation, the claim says so too. Never upgrade "can" to "tends to", "some" to "most", "might" to "should",
+   a recommendation to a finding, or a proposition to a demonstrated result. If a result held in only some cases
+   or groups, say which. A second reviewer checks every claim against the paper for exactly this.
+   Do not present prior work the paper CITES (e.g. "Smith 2019 found...") as this paper's finding.
 3. Numbers: report an effect size or number ONLY if it appears in the paper, exactly as written. Never round,
    convert or invent. If the paper gives no number, effect_size is null. Do not put numbers in the claim unless
    they are in the paper.
 4. instruments: only scales, indices or measures the paper NAMES (e.g. "UTAUT performance expectancy scale").
    kpis: measurable indicators a program could track, grounded in what the paper measured. Empty lists are fine.
 5. failure_modes and boundary_conditions: only what the paper shows or argues, not general wisdom.
+   design: the design of THIS paper's evidence. Expert panels scoring factors (DEMATEL, AHP, Delphi, ISM) are
+   expert_elicitation, not a survey. A review essay or a review of books is narrative_review. A paper arguing
+   from illustrative cases without systematic data collection is conceptual.
 6. ontology_nodes: pick from the node list below (IDs only); primary_node is the single best fit.
 7. evidence_quote: copy 15 to 50 consecutive words from the paper's BODY that most directly support the claim,
    character for character, with no ellipses or edits. quote_location: the section heading it sits under.
@@ -241,8 +256,8 @@ def ingest(raw_path, papers, nodes, extracted_by):
     src, scope = source(p)
     ntext = norm(open(src, errors="ignore").read())
     data = json.load(open(raw_path))
-    for old in glob.glob(f"{CARDS}/{pid}-F*.md"):
-        os.remove(old)
+    for old in glob.glob(f"{CARDS}/{pid}-F*.md") + glob.glob(f"{CARDS}/crosscheck/{pid}-F*.json"):
+        os.remove(old)   # new cards reuse the IDs, so old cross-checks no longer apply
     out = []
     for i, f in enumerate(data["findings"], 1):
         bad_nodes = [n for n in f["ontology_nodes"] if n not in nodes]
@@ -271,7 +286,7 @@ def ingest(raw_path, papers, nodes, extracted_by):
             "confidence": confidence(f["design"], q, nm, im),
             "checks": {"quote": q, "numbers_missing": nm, "instruments_missing": im},
             "flags": flags,
-            "extraction": {"by": extracted_by, "date": datetime.date.today().isoformat(), "human_checked": False},
+            "extraction": {"by": extracted_by, "prompt_version": PROMPT_VERSION, "date": datetime.date.today().isoformat(), "human_checked": False},
         }
         path = f"{CARDS}/{pid}-F{i}.md"
         open(path, "w").write(card_md(meta, f))
@@ -309,6 +324,124 @@ def review():
     print(f"REVIEW.md: {len(cards)} cards, {len(by)} papers, {conf}")
 
 
+# ───────────────────────────── crosscheck ─────────────────────────────
+XDIR = f"{CARDS}/crosscheck"
+V3 = {"type": "string", "enum": ["supported", "partly", "not_supported"]}
+VNA = {"type": "string", "enum": ["correct", "wrong", "not_applicable"]}
+XSCHEMA = {"type": "object", "additionalProperties": False, "properties": {
+    "claim": V3, "effect_size": VNA, "design": {"type": "string", "enum": ["correct", "wrong"]},
+    "design_should_be": {"type": "string"}, "sample": VNA, "mechanism": V3, "boundary_conditions": V3,
+    "primary_node_fit": {"type": "string", "enum": ["good", "acceptable", "poor"]},
+    "better_node": {"type": "string"}, "overall": {"type": "string", "enum": ["agree", "minor_issues", "disagree"]},
+    "issues": {"type": "array", "items": {"type": "string"}}},
+    "required": ["claim", "effect_size", "design", "design_should_be", "sample", "mechanism",
+                 "boundary_conditions", "primary_node_fit", "better_node", "overall", "issues"]}
+
+XPROMPT = """You are an independent second reviewer auditing an EVIDENCE CARD that another AI model extracted from a
+research paper. Be skeptical: your job is to catch overstatement, wrong numbers, a wrong study design, a
+mechanism or boundary condition the paper does not actually state, or a poor ontology mapping.
+
+Read the paper's full text at: {src}
+(Read it with shell commands such as sed or grep; it is long, so search for the relevant passages, but read
+enough to judge the claim in context, including the methods section.)
+
+Grade each field of the card against the paper:
+- claim: supported (the paper says this), partly (overstated, missing a key qualifier, or mixes findings), not_supported
+- effect_size / sample: correct, wrong (say the right value in issues), or not_applicable if the card reports none
+- design: correct or wrong; if wrong, put the right one in design_should_be (one of: {designs}); else ""
+- mechanism, boundary_conditions: supported / partly / not_supported by the paper
+- primary_node_fit: does the ontology node below fit the finding? good / acceptable / poor; better_node = a
+  better node ID if poor, else ""
+- overall: agree (no real problems), minor_issues (wording or small omissions), disagree (a substantive error)
+- issues: short, specific notes, each citing what the paper actually says. Empty if none.
+Use American English. Return only the JSON object.
+
+Ontology node on the card: {node}
+
+THE CARD:
+{card}
+"""
+
+
+def tg(msg):
+    """Telegram via the server's bot (its token lives only there)."""
+    py = ("import sys; sys.path.insert(0, __import__('os').path.expanduser('~/bin/jarvis-jobs')); "
+          "import jarvis_jobs; jarvis_jobs.tg_send(sys.stdin.read())")
+    subprocess.run(["ssh", "-o", "ConnectTimeout=10", "jarvis-server", f'python3 -c "{py}"'],
+                   input=msg, text=True, timeout=60, capture_output=True)
+
+
+def crosscheck(names, sample, model, alert=False):
+    os.makedirs(XDIR, exist_ok=True)
+    nodes, papers = ontology(), paper_index()
+    allc = sorted(os.path.basename(f)[:-3] for f in glob.glob(f"{CARDS}/*-F*.md"))
+    if not names:
+        def last(c):
+            f = f"{XDIR}/{c}.json"
+            return json.load(open(f))["date"] if os.path.exists(f) else ""
+        # never-checked first; spread the sample across papers
+        allc.sort(key=lambda c: (last(c), hash(c) % 97))
+        seen, names = set(), []
+        for c in allc:
+            pid = c.split("-F")[0]
+            if pid not in seen or len(seen) >= len({x.split("-F")[0] for x in allc}):
+                names.append(c); seen.add(pid)
+            if len(names) >= sample:
+                break
+        names += [c for c in allc if c not in names][:sample - len(names)]
+    schema = f"{XDIR}/.schema.json"; json.dump(XSCHEMA, open(schema, "w"))
+    run = []
+    for c in names:
+        txt = open(f"{CARDS}/{c}.md").read()
+        meta = yaml.safe_load(txt.split("---\n")[1])
+        src, _ = source(papers[meta["paper"]["openalex"]])
+        n = meta.get("primary_node"); nd = nodes.get(n, {})
+        prompt = XPROMPT.format(src=src, designs=", ".join(DESIGNS), card=txt,
+                                node=f"{n}: {nd.get('label', '')}. {nd.get('definition', '')}")
+        out = f"{XDIR}/.last-{c}.json"
+        r = subprocess.run(["codex", "exec", "--skip-git-repo-check", "--sandbox", "read-only", "--ephemeral",
+                            "-m", model, "--output-schema", schema, "-o", out, "-"],
+                           input=prompt, capture_output=True, text=True, timeout=1200,
+                           cwd=os.path.dirname(src))
+        try:
+            v = json.load(open(out)); os.remove(out)
+        except Exception:
+            print(f"{c}: codex failed: {(r.stderr or r.stdout)[-300:]}"); continue
+        v.update(card=c, by=f"codex-{model}", date=datetime.date.today().isoformat())
+        json.dump(v, open(f"{XDIR}/{c}.json", "w"), indent=1)
+        run.append(v["overall"])
+        print(f"{c}: {v['overall']}" + (f" ({'; '.join(v['issues'])[:160]})" if v["issues"] else ""))
+    crosscheck_report()
+    d = run.count("disagree")
+    if alert and run and d / len(run) > 0.2:
+        tg(f"Evidence cards: Codex disagreed with {d} of {len(run)} cards in this week's cross-check, more than "
+           "usual. Ask JARVIS to look at CROSSCHECK.md before making more cards.")
+
+
+def crosscheck_report():
+    vs = [json.load(open(f)) for f in sorted(glob.glob(f"{XDIR}/*.json"))]
+    total = len(glob.glob(f"{CARDS}/*-F*.md"))
+    cnt = {}
+    for v in vs:
+        cnt[v["overall"]] = cnt.get(v["overall"], 0) + 1
+    fields = ["claim", "effect_size", "design", "sample", "mechanism", "boundary_conditions", "primary_node_fit"]
+    bad = {"not_supported", "wrong", "poor"}
+    lines = ["# Evidence cards: cross-check by a second model", "",
+             f"{len(vs)} of {total} cards audited by Codex against the paper. Overall: " +
+             ", ".join(f"{k} {v}" for k, v in sorted(cnt.items())) + ".", "",
+             "Field problems (count of cards where Codex graded the field not_supported / wrong / poor):", ""]
+    for fl in fields:
+        lines.append(f"- {fl}: {sum(1 for v in vs if v[fl] in bad)}")
+    lines += ["", "## Cards with issues (disagree first)", ""]
+    for v in sorted(vs, key=lambda v: {"disagree": 0, "minor_issues": 1, "agree": 2}[v["overall"]]):
+        if v["overall"] == "agree":
+            continue
+        lines.append(f"- **{v['card']}** [{v['overall']}, {v['date']}] ([card](../{v['card']}.md))")
+        lines += [f"  - {i}" for i in v["issues"]]
+    open(f"{CARDS}/CROSSCHECK.md", "w").write("\n".join(lines) + "\n")
+    print(f"CROSSCHECK.md: {len(vs)}/{total} audited, {cnt}")
+
+
 # ───────────────────────────── main ─────────────────────────────
 def main():
     ap = argparse.ArgumentParser()
@@ -317,6 +450,8 @@ def main():
     b = sub.add_parser("ingest"); b.add_argument("raw", nargs="+"); b.add_argument("--by", default="claude")
     c = sub.add_parser("extract"); c.add_argument("ids", nargs="+"); c.add_argument("--model", default="opus")
     sub.add_parser("review")
+    x = sub.add_parser("crosscheck"); x.add_argument("cards", nargs="*"); x.add_argument("--sample", type=int, default=10)
+    x.add_argument("--model", default="gpt-5.6-terra"); x.add_argument("--alert", action="store_true")
     a_ = ap.parse_args()
     os.makedirs(CARDS, exist_ok=True)
     nodes, papers = ontology(), paper_index()
@@ -362,6 +497,9 @@ def main():
 
     elif a_.cmd == "review":
         review()
+
+    elif a_.cmd == "crosscheck":
+        crosscheck(a_.cards, a_.sample, a_.model, a_.alert)
 
 
 if __name__ == "__main__":

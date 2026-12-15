@@ -28,7 +28,7 @@ mkdir -p "$HOME/JARVIS-Library"
 # Re-copy (and re-grant) only if the Google link stops working: rm it and rerun this script.
 mkdir -p "$HOME/.local/share/jarvis/bin"
 [ -x "$HOME/.local/share/jarvis/bin/rclone" ] || cp "$(readlink -f /opt/homebrew/bin/rclone)" "$HOME/.local/share/jarvis/bin/rclone"
-for job in papers-to-orico papers-to-drive; do
+for job in papers-to-orico papers-to-drive evidence-crosscheck; do
   D="$HOME/Library/LaunchAgents/com.jarvis.$job.plist"
   sed "s#__HOME__#$HOME#g" "$HERE/com.jarvis.$job.plist" > "$D"
   launchctl bootout "gui/$UID_/com.jarvis.$job" 2>/dev/null || true

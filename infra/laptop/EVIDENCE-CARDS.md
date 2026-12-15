@@ -26,6 +26,27 @@ cites a claim, not a paper, so the card is the claim.
 
 The model's own sense of how sure it is plays no part.
 
+## Second-model cross-check (Codex)
+
+The script's checks catch invented quotes and numbers. They can't catch a claim that quotes the paper
+correctly but overstates it, a wrong study design, or a poor ontology node. Terry can't check those
+from memory across hundreds of papers, so a different model family does: Codex (`gpt-5.6-terra`, free
+on Terry's ChatGPT plan) reads the paper in a read-only sandbox and grades each sampled card. It grades
+the claim, mechanism and boundaries as supported / partly / not_supported, the effect size, sample and
+design as correct / wrong, and the node fit as good / acceptable / poor. It also gives an overall verdict
+(agree / minor_issues / disagree) with specific issues.
+
+- Results: `evidence-cards/crosscheck/<card>.json`, summarized in `evidence-cards/CROSSCHECK.md`.
+- Never-checked cards go first, spread across papers; then the oldest checks are redone.
+- **Weekly:** `com.jarvis.evidence-crosscheck` (Sundays 05:00, 15 cards). It messages Terry on
+  Telegram only if Codex disagrees with more than 1 in 5 of that run's cards.
+- First run (2026-12-15, 21 cards): no wrong numbers and no invented claims, but 13 of 21 cards upgraded
+  the paper's hedges ("can" became "tends to", "some" became "most") and 2 had the wrong design. That
+  led to prompt version 2 (keep the paper's strength, don't present cited work as the paper's own finding,
+  `expert_elicitation` for DEMATEL/AHP/Delphi panels). Each card records `extraction.prompt_version`.
+- A "disagree" is not auto-fixed. JARVIS re-reads the paper and decides, then fixes the extraction
+  instructions if the error is systematic. Codex can be wrong too.
+
 ## License guardrail
 
 | Source | `license_scope` | `commercial_eligible` |
@@ -57,4 +78,5 @@ evidence-cards.py extract W3005778784 ...            # claude -p, needs a valid 
 evidence-cards.py prompt <ids> --out DIR             # task files for agents when headless login is down
 evidence-cards.py ingest DIR/*.raw.json --by NAME    # check and write cards from agent output
 evidence-cards.py review                             # rebuild REVIEW.md
+evidence-cards.py crosscheck --sample 20             # Codex audits 20 cards (or name cards)
 ```
