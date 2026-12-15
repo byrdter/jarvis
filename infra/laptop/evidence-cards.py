@@ -38,7 +38,8 @@ OA_DIR = f"{RES}/ai-absorption/fulltext"
 LIC_DIR = f"{RES}/journals"
 CARDS = f"{RES}/evidence-cards"
 SCHEMA_VERSION = 1
-PROMPT_VERSION = 2   # 2 (2026-12-15): keep the paper's hedges, attribute cited work, expert_elicitation design
+PROMPT_VERSION = 3   # 2 (2026-12-15): keep the paper's hedges, attribute cited work, expert_elicitation design
+                     # 3 (2026-12-15): design/sample describe the STUDY behind the finding, also for recommendations
 MAX_CHARS = 180_000          # ~45k tokens; longer texts are cut (references usually sit at the end)
 
 DESIGNS = ["rct", "field_experiment", "lab_experiment", "natural_or_quasi_experiment", "panel_econometric",
@@ -149,9 +150,15 @@ Rules:
 4. instruments: only scales, indices or measures the paper NAMES (e.g. "UTAUT performance expectancy scale").
    kpis: measurable indicators a program could track, grounded in what the paper measured. Empty lists are fine.
 5. failure_modes and boundary_conditions: only what the paper shows or argues, not general wisdom.
-   design: the design of THIS paper's evidence. Expert panels scoring factors (DEMATEL, AHP, Delphi, ISM) are
-   expert_elicitation, not a survey. A review essay or a review of books is narrative_review. A paper arguing
-   from illustrative cases without systematic data collection is conceptual.
+   design and sample describe the STUDY THAT PRODUCED THE EVIDENCE, never the kind of claim. A recommendation,
+   managerial implication or model drawn from an empirical study takes that study's design and sample (claim_type
+   already marks it as a recommendation or proposition). If the paper has several studies, use the one(s) behind
+   this finding. Use conceptual only when the paper collects no data of its own. Survey plus interviews is
+   mixed_methods. Expert panels scoring factors (DEMATEL, AHP, Delphi, ISM) are expert_elicitation, not a survey.
+   A review essay or a review of books is narrative_review.
+   sample: who or what was studied, with the counts the paper gives (e.g. "101 Prolific participants (Exp. 1);
+   144 (Exp. 2)"). Include every data source behind the finding. If the paper collects no data, sample is null;
+   never describe the argument or the literature as a sample unless it is a systematic review's article count.
 6. ontology_nodes: pick from the node list below (IDs only); primary_node is the single best fit.
 7. evidence_quote: copy 15 to 50 consecutive words from the paper's BODY that most directly support the claim,
    character for character, with no ellipses or edits. quote_location: the section heading it sits under.

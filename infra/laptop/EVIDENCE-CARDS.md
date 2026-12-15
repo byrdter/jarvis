@@ -44,6 +44,19 @@ design as correct / wrong, and the node fit as good / acceptable / poor. It also
   the paper's hedges ("can" became "tends to", "some" became "most") and 2 had the wrong design. That
   led to prompt version 2 (keep the paper's strength, don't present cited work as the paper's own finding,
   `expert_elicitation` for DEMATEL/AHP/Delphi panels). Each card records `extraction.prompt_version`.
+  Version 2 fixed most hedging but labeled recommendations from empirical papers "conceptual" with an
+  invented sample. Version 3 ties design and sample to the study behind the finding. Measured on fresh
+  Codex samples of the same 20 papers:
+
+  | prompt | cards audited | Codex agrees | minor issues | disagrees | claim partly/not supported | design wrong | sample wrong |
+  |---|---|---|---|---|---|---|---|
+  | v1 | 21 | 7 | 13 | 1 | 7 | 2 | 0 |
+  | v2 | 20 | 5 | 12 | 3 | 4 | 4 | 4 |
+  | v3 | 25 | 13 | 12 | 0 | 4 | 0 | 1 |
+
+  The remaining minor issues are mostly a mechanism or boundary condition worded a bit beyond the paper.
+  Codex also catches what the number check can't: one sample said "10 EU countries" (a "10" appears
+  elsewhere in the paper) where the table shows 9.
 - A "disagree" is not auto-fixed. JARVIS re-reads the paper and decides, then fixes the extraction
   instructions if the error is systematic. Codex can be wrong too.
 
