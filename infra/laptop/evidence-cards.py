@@ -37,6 +37,8 @@ PAPERS = f"{RES}/ai-absorption/papers.jsonl"
 OA_DIR = f"{RES}/ai-absorption/fulltext"
 LIC_DIR = f"{RES}/journals"
 CARDS = f"{RES}/evidence-cards"
+T3_PAPERS = f"{RES}/tier3/papers.jsonl"     # openly licensed evaluations (tier3-collect.py)
+T3_DIR = f"{RES}/tier3/fulltext"
 SCHEMA_VERSION = 1
 PROMPT_VERSION = 3   # 2 (2026-12-15): keep the paper's hedges, attribute cited work, expert_elicitation design
                      # 3 (2026-12-15): design/sample describe the STUDY behind the finding, also for recommendations
@@ -44,10 +46,10 @@ MAX_CHARS = 180_000          # ~45k tokens; longer texts are cut (references usu
 
 DESIGNS = ["rct", "field_experiment", "lab_experiment", "natural_or_quasi_experiment", "panel_econometric",
            "cross_sectional_survey", "qualitative_case", "mixed_methods", "design_science",
-           "simulation_or_analytical_model", "expert_elicitation", "meta_analysis", "systematic_review_or_meta_analysis", "narrative_review", "conceptual"]
+           "simulation_or_analytical_model", "expert_elicitation", "observational_comparison", "meta_analysis", "systematic_review_or_meta_analysis", "narrative_review", "conceptual"]
 STRONG = {"rct", "field_experiment", "natural_or_quasi_experiment", "meta_analysis"}
 MIDDLE = {"lab_experiment", "panel_econometric", "cross_sectional_survey", "mixed_methods", "qualitative_case",
-          "design_science", "systematic_review_or_meta_analysis"}   # a review without pooled effects is not "high"
+          "design_science", "systematic_review_or_meta_analysis", "observational_comparison"}   # a review without pooled effects is not "high"
 SECTIONS = ["problem_statement", "theory_of_change", "implementation_design", "governance_and_ethics",
             "risk_and_mitigation", "monitoring_and_evaluation", "sustainability_and_scaling"]
 CLAIM_TYPES = ["empirical_finding", "theoretical_proposition", "review_synthesis", "failure_mode",
@@ -89,7 +91,11 @@ def ontology():
 
 
 def paper_index():
-    return {p["id"]: p for p in map(json.loads, open(PAPERS))}
+    idx = {p["id"]: p for p in map(json.loads, open(PAPERS))}
+    if os.path.exists(T3_PAPERS):
+        for p in map(json.loads, open(T3_PAPERS)):
+            idx[p["id"]] = dict(p, tier3=True)
+    return idx
 
 
 _lic = None
@@ -106,6 +112,9 @@ def licensed_by_doi():
 
 def source(p):
     """(path, license_scope) for a paper's full text, or (None, None)."""
+    if p.get("tier3"):   # license comes from the collector's record (OpenAlex location), never guessed
+        t3 = f"{T3_DIR}/{p['id']}.md"
+        return (t3, p["license"]) if os.path.exists(t3) else (None, None)
     oa = f"{OA_DIR}/{p['id']}.md"
     doi = (p.get("doi") or "").lower().replace("https://doi.org/", "")
     if doi in licensed_by_doi():
@@ -120,6 +129,10 @@ def source(p):
             return oa, "cc_" + m.group(1).strip(" -").replace(" ", "_").replace("-", "_")
         return oa, "open_access_license_unverified"
     return None, None
+
+
+LICENSE_NAMES = {"cc_by": "CC BY", "cc_by_sa": "CC BY-SA", "cc0": "CC0", "public_domain": "public domain",
+                 "original_synthesis": "original synthesis"}
 
 
 def commercial_ok(scope):
@@ -154,7 +167,9 @@ Rules:
    managerial implication or model drawn from an empirical study takes that study's design and sample (claim_type
    already marks it as a recommendation or proposition). If the paper has several studies, use the one(s) behind
    this finding. Use conceptual only when the paper collects no data of its own. Survey plus interviews is
-   mixed_methods. Expert panels scoring factors (DEMATEL, AHP, Delphi, ISM) are expert_elicitation, not a survey.
+   mixed_methods. A comparison of existing data across countries, firms or people with matching, weighting or
+   controls (entropy balancing, propensity scores, regression on one cross-section) is observational_comparison,
+   not a survey; cross_sectional_survey is for data the authors collected by questionnaire. Expert panels scoring factors (DEMATEL, AHP, Delphi, ISM) are expert_elicitation, not a survey.
    A review essay or a review of books is narrative_review.
    sample: who or what was studied, with the counts the paper gives (e.g. "101 Prolific participants (Exp. 1);
    144 (Exp. 2)"). Include every data source behind the finding. If the paper collects no data, sample is null;
@@ -281,7 +296,11 @@ def ingest(raw_path, papers, nodes, extracted_by):
                       "cited_by": p.get("cited_by")},
             "license_scope": scope, "commercial_eligible": commercial_ok(scope),
             "quote_use": "verification_only",
-            "tier": "canon" if p["year"] < 2018 else "frontier",
+            "attribution": (f"{', '.join(p.get('authors', [])[:3])}{' et al.' if len(p.get('authors', [])) > 3 else ''} "
+                            f"({p['year']}). {p['title']}. {p['journal']}. {p.get('doi') or ''} "
+                            f"License: {LICENSE_NAMES.get(scope, scope)}.").strip()
+                           if commercial_ok(scope) else None,
+            "tier": "development_evaluation" if p.get("tier3") else "canon" if p["year"] < 2018 else "frontier",
             "claim_type": f["claim_type"], "effect_direction": f["effect_direction"],
             "effect_size": f.get("effect_size"), "cause": f.get("cause"), "outcome": f.get("outcome"),
             "design": f["design"], "sample": f.get("sample"), "setting": f.get("setting"),

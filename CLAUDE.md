@@ -318,6 +318,19 @@ binary has Full Disk Access, nothing else. If ORICO is unplugged, PDFs wait on t
 moved PDF, read it from ORICO. The rclone remote uses rclone's shared Google client ID, which Google is retiring;
 if uploads start failing, the fix is Terry's own OAuth client ID (rclone.org/drive/#making-your-own-client-id).
 
+## Tier 3: openly licensed development evaluations (2026-12-15)
+
+Cards from library journal texts are internal-only. `infra/laptop/tier3-collect.py` gathers evaluations of
+digital and AI programs in developing countries whose license allows commercial use, so their cards can go
+into paid proposal work with attribution. Sources: the World Bank Documents & Reports API (Policy Research
+Working Papers, text from the Bank's own .txt) and CC BY / CC0 studies found through OpenAlex. The license
+is always read from OpenAlex's location record (the World Bank's Open Knowledge Repository lists PRWPs as
+cc-by), never assumed; no commercial license means not collected. **Not used:** 3ie's portal (its terms bar
+commercial use of 3ie material), J-PAL (no license stated), IEG's site (Cloudflare challenge). Steps:
+`discover` (keyword rules: method + digital/AI + developing country) → `screen` (Claude scores each abstract
+for relevance, rigor, venue) → `fetch --top N` → `evidence-cards.py extract <ids>`. Data in
+`jarvis-brain/raw/research/tier3/`. Commercial-eligible cards carry an `attribution` line for the CC BY credit.
+
 ## Searching the brain (2026-11-17)
 
 To find something in `jarvis-brain` by meaning (a past decision, a person, "what did we say about X"),

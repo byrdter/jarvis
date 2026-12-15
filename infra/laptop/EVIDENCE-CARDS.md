@@ -60,6 +60,20 @@ design as correct / wrong, and the node fit as good / acceptable / poor. It also
 - A "disagree" is not auto-fixed. JARVIS re-reads the paper and decides, then fixes the extraction
   instructions if the error is systematic. Codex can be wrong too.
 
+## Tier 3 papers
+
+`tier3-collect.py` adds openly licensed development evaluations (World Bank working papers, CC BY journal
+articles) to `raw/research/tier3/papers.jsonl`; `evidence-cards.py` reads that file too. For these papers the
+license comes from the collector's record, not from the text, the card's `tier` is `development_evaluation`,
+and a commercial-eligible card has an `attribution` line (authors, year, title, outlet, DOI, license).
+
+First run (2026-12-15/16): 129 candidates, 88 passed the screen, 40 full texts (21 World Bank, 19 CC BY
+journals), 228 cards, all commercial-eligible; 141 rated high (mostly RCTs). Codex audited 20, one per paper:
+8 agree, 11 minor issues, 1 disagree; effect sizes correct on all 15 that report one. Two of its flags were real
+(a "paper" that was only a trial checklist, now dropped, with a 15,000-character minimum; a country-level
+entropy-balancing study labeled a survey, now `observational_comparison`). One was Codex's own misreading
+("TA 1 711 households" read as 1,711), which is why its verdicts are re-read, not applied.
+
 ## License guardrail
 
 | Source | `license_scope` | `commercial_eligible` |
