@@ -1,0 +1,368 @@
+#!/usr/bin/env python3
+"""Evidence cards: one card per FINDING (not per paper), tied to the ontology and checked against the source.
+
+A model reads a paper's full text and proposes findings. This script never trusts that output: it
+checks each card against the source text before writing it.
+  - the supporting quote must appear in the paper, word for word (or nearly, if the PDF text is noisy)
+  - every number in the claim, effect size and sample must appear in the paper
+  - every named instrument must appear in the paper
+  - ontology node IDs must exist in ontology.yaml
+Confidence is computed from the study design and those checks, never taken from the model.
+
+License guardrail: a card made from a library-licensed text is `paywalled_internal_only` and
+`commercial_eligible: false`. Open-access texts get the license found in the text (CC BY etc.); a CC BY-NC
+or unknown license is also not commercial-eligible. The quote is kept for verification only.
+
+Usage:
+  evidence-cards.py prompt  <openalex_id>...  [--out DIR]   write a self-contained task file per paper
+  evidence-cards.py ingest  <raw.json>...                   validate + verify + write cards
+  evidence-cards.py extract <openalex_id>... [--model opus] claude -p end to end (needs a valid login)
+  evidence-cards.py review                                  rebuild REVIEW.md from the cards on disk
+"""
+import argparse, datetime, glob, json, os, re, subprocess, sys, unicodedata
+from difflib import SequenceMatcher
+
+import yaml
+
+BRAIN = os.path.expanduser("~/code/jarvis-brain")
+RES = f"{BRAIN}/raw/research"
+ONTO = f"{RES}/ai-absorption/ontology.yaml"
+PAPERS = f"{RES}/ai-absorption/papers.jsonl"
+OA_DIR = f"{RES}/ai-absorption/fulltext"
+LIC_DIR = f"{RES}/journals"
+CARDS = f"{RES}/evidence-cards"
+SCHEMA_VERSION = 1
+MAX_CHARS = 180_000          # ~45k tokens; longer texts are cut (references usually sit at the end)
+
+DESIGNS = ["rct", "field_experiment", "lab_experiment", "natural_or_quasi_experiment", "panel_econometric",
+           "cross_sectional_survey", "qualitative_case", "mixed_methods", "design_science",
+           "simulation_or_analytical_model", "meta_analysis", "systematic_review_or_meta_analysis", "narrative_review", "conceptual"]
+STRONG = {"rct", "field_experiment", "natural_or_quasi_experiment", "meta_analysis"}
+MIDDLE = {"lab_experiment", "panel_econometric", "cross_sectional_survey", "mixed_methods", "qualitative_case",
+          "design_science", "systematic_review_or_meta_analysis"}   # a review without pooled effects is not "high"
+SECTIONS = ["problem_statement", "theory_of_change", "implementation_design", "governance_and_ethics",
+            "risk_and_mitigation", "monitoring_and_evaluation", "sustainability_and_scaling"]
+CLAIM_TYPES = ["empirical_finding", "theoretical_proposition", "review_synthesis", "failure_mode",
+               "measurement_instrument", "design_principle"]
+DIRECTIONS = ["positive", "negative", "null", "mixed", "conditional", "not_applicable"]
+
+S = {"type": "string"}
+LS = {"type": "array", "items": S}
+RAW_SCHEMA = {
+    "type": "object", "required": ["paper_type", "findings"],
+    "properties": {
+        "paper_type": {"enum": ["empirical", "conceptual", "review", "design", "methods"]},
+        "findings": {"type": "array", "minItems": 1, "maxItems": 6, "items": {
+            "type": "object",
+            "required": ["claim", "claim_type", "effect_direction", "design", "ontology_nodes", "primary_node",
+                         "proposal_sections", "evidence_quote", "quote_location", "grant_translation"],
+            "properties": {
+                "claim": S, "claim_type": {"enum": CLAIM_TYPES},
+                "effect_direction": {"enum": DIRECTIONS}, "effect_size": {"type": ["string", "null"]},
+                "cause": S, "outcome": S, "mechanism": S,
+                "boundary_conditions": LS, "failure_modes": LS,
+                "design": {"enum": DESIGNS}, "sample": S, "setting": S,
+                "geographies": LS, "sectors": LS, "org_types": LS,
+                "ontology_nodes": LS, "primary_node": S, "constructs": LS, "instruments": LS, "kpis": LS,
+                "proposal_sections": {"type": "array", "items": {"enum": SECTIONS}},
+                "grant_translation": S, "evidence_quote": S, "quote_location": S,
+            }}},
+    }}
+
+
+# ───────────────────────────── sources ─────────────────────────────
+def ontology():
+    o = yaml.safe_load(open(ONTO))
+    nodes = {}
+    for f in o["facets"].values():
+        for n in f["nodes"]:
+            nodes[n["id"]] = n
+    return nodes
+
+
+def paper_index():
+    return {p["id"]: p for p in map(json.loads, open(PAPERS))}
+
+
+_lic = None
+def licensed_by_doi():
+    global _lic
+    if _lic is None:
+        _lic = {}
+        for f in glob.glob(f"{LIC_DIR}/*/*.md"):
+            m = re.search(r"doi\.org/(\S+)", open(f, errors="ignore").read(1500))
+            if m:
+                _lic[m.group(1).lower().rstrip(".")] = f
+    return _lic
+
+
+def source(p):
+    """(path, license_scope) for a paper's full text, or (None, None)."""
+    oa = f"{OA_DIR}/{p['id']}.md"
+    doi = (p.get("doi") or "").lower().replace("https://doi.org/", "")
+    if doi in licensed_by_doi():
+        return licensed_by_doi()[doi], "paywalled_internal_only"
+    if os.path.exists(oa):
+        head = open(oa, errors="ignore").read(8000).lower()
+        m = re.search(r"creativecommons\.org/licenses/([a-z-]+)", head) or \
+            re.search(r"\bcc[ -](by(?:[ -](?:nc|nd|sa))*)\b", head)
+        if "publicdomain" in head:
+            return oa, "public_domain"
+        if m:
+            return oa, "cc_" + m.group(1).strip(" -").replace(" ", "_").replace("-", "_")
+        return oa, "open_access_license_unverified"
+    return None, None
+
+
+def commercial_ok(scope):
+    return scope in {"cc_by", "cc_by_sa", "public_domain", "cc0", "original_synthesis"}
+
+
+# ───────────────────────────── prompt ─────────────────────────────
+def ontology_brief(nodes):
+    return "\n".join(f"- {k}: {n['label']}. {n.get('definition', '')}" for k, n in nodes.items())
+
+
+INSTRUCTIONS = """You are extracting EVIDENCE CARDS from one research paper for a scholar who studies AI adoption,
+implementation, absorption and impact, and who writes evidence-backed grant proposals and development tenders.
+
+Rules:
+1. One card per distinct FINDING, 1 to 6 per paper. A finding is a specific claim the paper supports with its own
+   evidence (or, for a conceptual paper, a proposition it argues). Skip background claims the paper only cites.
+   Prefer findings about adoption, implementation, absorption/assimilation, and impact of AI or digital technology.
+2. Write the claim in YOUR OWN plain words, max 40 words. Never copy sentences into the claim.
+3. Numbers: report an effect size or number ONLY if it appears in the paper, exactly as written. Never round,
+   convert or invent. If the paper gives no number, effect_size is null. Do not put numbers in the claim unless
+   they are in the paper.
+4. instruments: only scales, indices or measures the paper NAMES (e.g. "UTAUT performance expectancy scale").
+   kpis: measurable indicators a program could track, grounded in what the paper measured. Empty lists are fine.
+5. failure_modes and boundary_conditions: only what the paper shows or argues, not general wisdom.
+6. ontology_nodes: pick from the node list below (IDs only); primary_node is the single best fit.
+7. evidence_quote: copy 15 to 50 consecutive words from the paper's BODY that most directly support the claim,
+   character for character, with no ellipses or edits. quote_location: the section heading it sits under.
+   This quote is checked by a script against the source text; a quote that is not in the text voids the card.
+8. grant_translation: one or two sentences, no academic jargon, saying how a proposal would use this finding
+   (which section, what it justifies). Do not overstate: a qualitative case justifies a risk, not an effect size.
+9. geographies: e.g. "united_states", "sub_saharan_africa", "global", "not_reported". sectors / org_types: short
+   snake_case words (public_sector, healthcare, university, sme, consulting, ngo, ...).
+10. American English.
+
+Return ONLY a JSON object matching this schema (no prose, no code fence):
+"""
+
+
+def build_prompt(p, nodes, text_or_path, inline=True):
+    meta = (f"Paper: {p['title']}\nAuthors: {', '.join(p.get('authors', [])[:8])}\nYear: {p['year']}  "
+            f"Outlet: {p['journal']}  OpenAlex: {p['id']}")
+    body = (f"\n\n=== FULL TEXT ===\n{text_or_path[:MAX_CHARS]}" if inline
+            else f"\n\nRead the full text from this file (read all of it, in parts if needed): {text_or_path}")
+    return (INSTRUCTIONS + json.dumps(RAW_SCHEMA) + "\n\nOntology nodes:\n" + ontology_brief(nodes) +
+            "\n\n" + meta + body)
+
+
+# ───────────────────────────── verification ─────────────────────────────
+def norm(s):
+    s = unicodedata.normalize("NFKC", s).lower()
+    s = s.translate(str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"', "–": "-", "—": "-", "−": "-", "\u2010": "-", "\u2011": "-",
+                                   "­": ""}))
+    s = re.sub(r"(\w)- \s*(\w)", r"\1\2", s)          # PDF line-break hyphenation
+    s = re.sub(r"(\d),(\d)", r"\1\2", s)                # 1,829 -> 1829
+    s = re.sub(r"[^\w%.'\- ]+", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def quote_check(quote, ntext):
+    q = norm(quote)
+    if len(q.split()) < 8:
+        return "too_short"
+    if q in ntext:
+        return "exact"
+    words = q.split()
+    shingles = [" ".join(words[i:i + 5]) for i in range(0, max(1, len(words) - 4))]
+    hit = sum(s in ntext for s in shingles) / len(shingles)
+    return "near" if hit >= 0.75 else "not_found"
+
+
+NUM = re.compile(r"(?<![\w.])\d[\d,]*(?:\.\d+)?%?")
+
+
+def numbers_missing(card, ntext):
+    blob = " ".join(str(card.get(k) or "") for k in ("claim", "effect_size", "sample"))
+    miss = []
+    for n in NUM.findall(blob):
+        raw = n.rstrip("%").replace(",", "")
+        if len(raw) <= 1 or re.fullmatch(r"(19|20)\d\d", raw):   # single digits and years are not checked
+            continue
+        if not re.search(rf"(?<![\d.]){re.escape(raw)}(?![\d])", ntext):
+            miss.append(n)
+    return miss
+
+
+def instruments_missing(card, ntext):
+    miss = []
+    for ins in card.get("instruments") or []:
+        key = [w for w in norm(ins).split() if len(w) > 3][:3]
+        if not key or not all(w in ntext for w in key):
+            miss.append(ins)
+    return miss
+
+
+def confidence(design, quote, nums, ins):
+    if quote == "not_found" or nums:
+        return "unverified"
+    base = "high" if design in STRONG else "medium" if design in MIDDLE else "exploratory"
+    if quote == "near" or ins:
+        base = {"high": "medium", "medium": "exploratory"}.get(base, base)
+    return base
+
+
+# ───────────────────────────── writing cards ─────────────────────────────
+def slugify(s):
+    return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")[:60]
+
+
+def card_md(meta, f):
+    fm = yaml.safe_dump(meta, sort_keys=False, allow_unicode=True, width=110)
+
+    def bl(xs):
+        return "\n".join(f"- {x}" for x in xs) if xs else "- (none reported)"
+    return (f"---\n{fm}---\n\n## Claim\n{f['claim']}\n\n## Mechanism\n{f.get('mechanism') or '(not stated)'}\n\n"
+            f"## Boundary conditions\n{bl(f.get('boundary_conditions'))}\n\n"
+            f"## Failure modes\n{bl(f.get('failure_modes'))}\n\n"
+            f"## Measurable indicators\n{bl(f.get('kpis'))}\n\n"
+            f"## Grant translation\n{f['grant_translation']}\n\n"
+            f"## Source passage (verification only, do not reuse)\n> {f['evidence_quote']}\n\n"
+            f"Location: {f.get('quote_location', '')}\n")
+
+
+def ingest(raw_path, papers, nodes, extracted_by):
+    pid = os.path.basename(raw_path).split(".")[0]
+    p = papers[pid]
+    src, scope = source(p)
+    ntext = norm(open(src, errors="ignore").read())
+    data = json.load(open(raw_path))
+    for old in glob.glob(f"{CARDS}/{pid}-F*.md"):
+        os.remove(old)
+    out = []
+    for i, f in enumerate(data["findings"], 1):
+        bad_nodes = [n for n in f["ontology_nodes"] if n not in nodes]
+        f["ontology_nodes"] = [n for n in f["ontology_nodes"] if n in nodes]
+        q = quote_check(f["evidence_quote"], ntext)
+        nm = numbers_missing(f, ntext)
+        im = instruments_missing(f, ntext)
+        flags = ([f"quote {q}"] if q != "exact" else []) + [f"number not in source: {n}" for n in nm] + \
+                [f"instrument not in source: {x}" for x in im] + [f"unknown node: {n}" for n in bad_nodes]
+        meta = {
+            "card_id": f"{pid}-F{i}", "schema_version": SCHEMA_VERSION,
+            "paper": {"openalex": pid, "doi": p.get("doi"), "title": p["title"],
+                      "authors": p.get("authors", [])[:10], "year": p["year"], "outlet": p["journal"],
+                      "cited_by": p.get("cited_by")},
+            "license_scope": scope, "commercial_eligible": commercial_ok(scope),
+            "quote_use": "verification_only",
+            "tier": "canon" if p["year"] < 2018 else "frontier",
+            "claim_type": f["claim_type"], "effect_direction": f["effect_direction"],
+            "effect_size": f.get("effect_size"), "cause": f.get("cause"), "outcome": f.get("outcome"),
+            "design": f["design"], "sample": f.get("sample"), "setting": f.get("setting"),
+            "geographies": f.get("geographies", []), "sectors": f.get("sectors", []),
+            "org_types": f.get("org_types", []),
+            "primary_node": f["primary_node"] if f["primary_node"] in nodes else (f["ontology_nodes"] or [None])[0],
+            "ontology_nodes": f["ontology_nodes"], "constructs": f.get("constructs", []),
+            "instruments": f.get("instruments", []), "proposal_sections": f["proposal_sections"],
+            "confidence": confidence(f["design"], q, nm, im),
+            "checks": {"quote": q, "numbers_missing": nm, "instruments_missing": im},
+            "flags": flags,
+            "extraction": {"by": extracted_by, "date": datetime.date.today().isoformat(), "human_checked": False},
+        }
+        path = f"{CARDS}/{pid}-F{i}.md"
+        open(path, "w").write(card_md(meta, f))
+        out.append(meta)
+    return out
+
+
+def review():
+    cards = []
+    for f in sorted(glob.glob(f"{CARDS}/*-F*.md")):
+        fm = open(f).read().split("---\n")[1]
+        meta = yaml.safe_load(fm)
+        claim = open(f).read().split("## Claim\n")[1].split("\n")[0]
+        cards.append((meta, claim, os.path.basename(f)))
+    by = {}
+    for m, c, fn in cards:
+        by.setdefault(m["paper"]["openalex"], []).append((m, c, fn))
+    conf = {}
+    for m, _, _ in cards:
+        conf[m["confidence"]] = conf.get(m["confidence"], 0) + 1
+    lines = [f"# Evidence cards: review sheet", "",
+             f"{len(cards)} cards from {len(by)} papers. Confidence: " +
+             ", ".join(f"{k} {v}" for k, v in sorted(conf.items())) + ".",
+             "Mark a card checked by setting `human_checked: true` in its file (or tell JARVIS which to fix).", ""]
+    for pid, cs in by.items():
+        p = cs[0][0]["paper"]
+        lines += [f"## {p['title']}", f"{p['outlet']} {p['year']} · {cs[0][0]['license_scope']} · "
+                  f"commercial: {'yes' if cs[0][0]['commercial_eligible'] else 'no'}", ""]
+        for m, c, fn in cs:
+            fl = f" ⚠ {'; '.join(m['flags'])}" if m["flags"] else ""
+            lines.append(f"- **{m['card_id'].split('-')[-1]}** [{m['confidence']}, {m['design']}, "
+                         f"{m['primary_node']}] {c} ([card]({fn})){fl}")
+        lines.append("")
+    open(f"{CARDS}/REVIEW.md", "w").write("\n".join(lines))
+    print(f"REVIEW.md: {len(cards)} cards, {len(by)} papers, {conf}")
+
+
+# ───────────────────────────── main ─────────────────────────────
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    a = sub.add_parser("prompt"); a.add_argument("ids", nargs="+"); a.add_argument("--out", required=True)
+    b = sub.add_parser("ingest"); b.add_argument("raw", nargs="+"); b.add_argument("--by", default="claude")
+    c = sub.add_parser("extract"); c.add_argument("ids", nargs="+"); c.add_argument("--model", default="opus")
+    sub.add_parser("review")
+    a_ = ap.parse_args()
+    os.makedirs(CARDS, exist_ok=True)
+    nodes, papers = ontology(), paper_index()
+
+    if a_.cmd == "prompt":
+        os.makedirs(a_.out, exist_ok=True)
+        for pid in a_.ids:
+            src, scope = source(papers[pid])
+            if not src:
+                print(f"{pid}: no full text"); continue
+            open(f"{a_.out}/{pid}.task.md", "w").write(
+                build_prompt(papers[pid], nodes, src, inline=False) +
+                f"\n\nWrite the JSON object (and nothing else) to: {a_.out}/{pid}.raw.json")
+            print(f"{pid}: {scope} -> {a_.out}/{pid}.task.md")
+
+    elif a_.cmd == "ingest":
+        for r in a_.raw:
+            ms = ingest(r, papers, nodes, a_.by)
+            print(f"{os.path.basename(r)}: {len(ms)} cards; " +
+                  ", ".join(f"F{i+1}:{m['confidence']}" for i, m in enumerate(ms)))
+        review()
+
+    elif a_.cmd == "extract":
+        env = dict(os.environ, CLAUDE_INVOKED_BY="evidence-cards")
+        tmp = os.path.expanduser("~/.local/state/jarvis/evidence-raw"); os.makedirs(tmp, exist_ok=True)
+        for pid in a_.ids:
+            src, _ = source(papers[pid])
+            if not src:
+                print(f"{pid}: no full text"); continue
+            prompt = build_prompt(papers[pid], nodes, open(src, errors="ignore").read())
+            r = subprocess.run(["claude", "-p", "--model", a_.model, "--tools", "", "--strict-mcp-config",
+                                "--no-session-persistence", "--json-schema", json.dumps(RAW_SCHEMA),
+                                "--output-format", "json"], input=prompt, capture_output=True, text=True,
+                               cwd=tmp, env=env, timeout=900)
+            d = json.loads(r.stdout or "{}")
+            if d.get("is_error") or "structured_output" not in d:
+                print(f"{pid}: failed: {str(d.get('result', r.stderr))[:200]}"); continue
+            raw = f"{tmp}/{pid}.raw.json"
+            json.dump(d["structured_output"], open(raw, "w"), indent=1)
+            ms = ingest(raw, papers, nodes, f"claude-{a_.model}")
+            print(f"{pid}: {len(ms)} cards")
+        review()
+
+    elif a_.cmd == "review":
+        review()
+
+
+if __name__ == "__main__":
+    main()
