@@ -119,6 +119,7 @@ def record(it, journal, code):
 def pub_page(p):
     if not ef.chrome_up():
         raise SignedOut("the library Chrome window is closed")
+    ef.ensure_tab()
     ctx = p.chromium.connect_over_cdp(f"http://localhost:{ef.PORT}").contexts[0]
     pages = [pg for pg in ctx.pages if PUB["host"] in pg.url]
     return pages[-1] if pages else ctx.new_page()

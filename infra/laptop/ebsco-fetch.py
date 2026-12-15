@@ -61,10 +61,22 @@ def chrome_up():
         return False
 
 
+def ensure_tab():
+    """After Chrome restarts itself (an auto-update), the window can come back with no tab, and Playwright
+    then can't attach ("Browser context management is not supported"). Give it a blank tab first."""
+    try:
+        if not json.load(urllib.request.urlopen(f"http://localhost:{PORT}/json/list", timeout=3)):
+            urllib.request.urlopen(urllib.request.Request(f"http://localhost:{PORT}/json/new?about:blank", method="PUT"), timeout=5)
+            time.sleep(2)
+    except Exception:
+        pass
+
+
 def page(p):
     """The signed-in EBSCO tab in the dedicated window (opens one if needed)."""
     if not chrome_up():
         sys.exit("The EBSCO Chrome window isn't running. Run: ebsco-fetch.py open")
+    ensure_tab()
     browser = p.chromium.connect_over_cdp(f"http://localhost:{PORT}")
     ctx = browser.contexts[0]
     pages = [pg for pg in ctx.pages if "ebsco.com" in pg.url] or ctx.pages
