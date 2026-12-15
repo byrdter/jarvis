@@ -308,6 +308,16 @@ EBSCO and each publisher side by side. Queues are in `~/.config/jarvis/publisher
 add a journal by ISSN. Another publisher is one entry in `PUBLISHERS` (its article-page and PDF URL patterns). It stops
 on any challenge page, exactly like the EBSCO fetcher. Not yet covered: Research Policy (Elsevier), JAIS (AIS), SMR, CMR.
 
+**Where the PDFs live (2026-12-15):** downloads land in `~/JARVIS-Research/licensed-pdfs/` only briefly. Each hour
+`hourly.sh` copies them to Google Drive (`gdrive:JARVIS-Research/licensed-pdfs`, rclone remote on the byrddynasty.com
+Workspace account, 5 TB). At :40 `com.jarvis.papers-to-orico` moves PDFs older than 3 h to
+`/Volumes/ORICO/JARVIS-Research/licensed-pdfs/`, and at :55 `com.jarvis.papers-to-drive` mirrors ORICO to Drive.
+Manifests and ledgers stay on the laptop (the downloaders read them to skip what they have). Both jobs run a pinned
+rclone (`~/.local/share/jarvis/bin/rclone`) directly, because macOS blocks launchd jobs from external drives: that one
+binary has Full Disk Access, nothing else. If ORICO is unplugged, PDFs wait on the laptop. To re-extract text from a
+moved PDF, read it from ORICO. The rclone remote uses rclone's shared Google client ID, which Google is retiring;
+if uploads start failing, the fix is Terry's own OAuth client ID (rclone.org/drive/#making-your-own-client-id).
+
 ## Searching the brain (2026-11-17)
 
 To find something in `jarvis-brain` by meaning (a past decision, a person, "what did we say about X"),

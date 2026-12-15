@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.jarvis.papers-to-drive</string>
+  <!-- Every hour at :55: mirror ORICO's journal PDFs to Google Drive (copy only, never deletes), so Drive also gets anything the laptop's own hourly Drive copy missed. Needs the same Full Disk Access grant for rclone. -->
+  <key>ProgramArguments</key>
+  <array>
+    <string>__HOME__/.local/share/jarvis/bin/rclone</string>
+    <string>copy</string>
+    <string>/Volumes/ORICO/JARVIS-Research/licensed-pdfs</string>
+    <string>gdrive:JARVIS-Research/licensed-pdfs</string>
+    <string>--exclude</string><string>.*</string>
+    <string>--transfers</string><string>4</string>
+    <string>--log-level</string><string>INFO</string>
+    <string>--log-file</string><string>__HOME__/Library/Logs/jarvis-com.jarvis.papers-to-drive.log</string>
+  </array>
+  <key>StartCalendarInterval</key><dict><key>Minute</key><integer>55</integer></dict>
+  <key>LowPriorityIO</key><true/>
+  <key>Nice</key><integer>10</integer>
+</dict>
+</plist>

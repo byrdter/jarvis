@@ -34,4 +34,8 @@ bash "$HOME/code/jarvis-brain/scripts/brain-sync.sh" || true
 "$PY" -P "$HERE/publisher-fetch.py" run-queue --publisher wiley &
 "$PY" -P "$HERE/publisher-fetch.py" run-queue --publisher tandf &
 wait
+# 5. New journal PDFs -> Google Drive straight from the laptop (copy only; no ORICO needed). The :40 job then
+#    moves them to ORICO once they're 3 h old, and the :55 job mirrors ORICO to Drive (see install.sh).
+rclone copy "$HOME/JARVIS-Research/licensed-pdfs" gdrive:JARVIS-Research/licensed-pdfs --exclude '.*' \
+  --transfers 4 --log-level NOTICE || true
 exit 0
