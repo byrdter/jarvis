@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""council.py: ask Codex and Gemini the same question, independently, in parallel.
+"""council.py: get an independent second opinion from Codex on a question.
 
-Each juror gets the identical prompt, never sees the other's answer, and never learns
+Codex is the only active juror (Terry, 2026-12-16: no Gemini, since Google dropped the Gemini
+CLI for personal sign-ins and he won't pay for API access). The Gemini runner stays in the
+file, off by default, in case that changes. The juror gets a neutral prompt and never learns
 what Claude thinks. Answers are saved word for word so Claude's synthesis can be checked
 against them.
 
 Usage:
-  council.py "question"                       # both jurors
+  council.py "question"                       # Codex
   council.py --file brief.md                  # question from a file
   council.py "question" --context a.md b.py   # attach files (pasted into the prompt)
-  council.py "question" --only codex          # one juror
-  council.py --check                          # which jurors are reachable right now
+  council.py --check                          # is Codex reachable right now
 
-Output: ~/.local/share/jarvis/council/<stamp>-<slug>/{question.md,codex.md,gemini.md}
+Output: ~/.local/share/jarvis/council/<stamp>-<slug>/{question.md,codex.md}
 """
 from __future__ import annotations
 
@@ -126,6 +127,7 @@ def run_gemini(prompt: str, workdir: Path, timeout: int) -> tuple[bool, str]:
 
 
 JURORS = {"codex": run_codex, "gemini": run_gemini}
+DEFAULT_JURORS = ["codex"]  # Gemini off: see module docstring
 
 
 def slugify(s: str) -> str:
@@ -154,7 +156,7 @@ def main() -> int:
             ap.error("give a question or --file")
         prompt = build_prompt(question, args.context)
 
-    names = args.only or list(JURORS)
+    names = args.only or DEFAULT_JURORS
     stamp = dt.datetime.now().strftime("%Y-%m-%d-%H%M%S")
     outdir = OUT_ROOT / f"{stamp}-{'check' if args.check else slugify(question)}"
     outdir.mkdir(parents=True, exist_ok=True)
