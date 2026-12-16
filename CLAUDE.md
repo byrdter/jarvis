@@ -331,6 +331,15 @@ commercial use of 3ie material), J-PAL (no license stated), IEG's site (Cloudfla
 for relevance, rigor, venue) → `fetch --top N` → `evidence-cards.py extract <ids>`. Data in
 `jarvis-brain/raw/research/tier3/`. Commercial-eligible cards carry an `attribution` line for the CC BY credit.
 
+## Council: second opinions from Codex and Gemini (2026-12-16)
+
+When Terry asks for a second opinion, "ask the council", or consensus across models, follow
+`.agents/skills/council/SKILL.md` (linked into `~/.claude/skills/council`). `council.py` sends one
+neutral prompt to Codex and Gemini in parallel; Claude records its own answer first, then reports the
+verdicts, disagreements in each model's own words, and its synthesis last, labeled as Claude's.
+Gemini needs an AI Studio API key in `~/.gemini/.env` (personal Google sign-in no longer works for
+the Gemini CLI); until then the council runs with Codex alone and says so.
+
 ## Searching the brain (2026-11-17)
 
 To find something in `jarvis-brain` by meaning (a past decision, a person, "what did we say about X"),
