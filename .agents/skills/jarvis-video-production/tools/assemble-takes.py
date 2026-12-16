@@ -28,7 +28,7 @@ READ BEFORE TRUSTING THE OUTPUT
   * On-camera footage: removing a take butts two shots together = a jump cut.
     Expected for this format, but plan b-roll for anywhere it should be hidden.
 """
-import argparse, json, os, re, subprocess, sys, difflib
+import argparse, json, os, platform, re, subprocess, sys, difflib
 from pathlib import Path
 
 WORD = re.compile(r"[a-z0-9']+")
@@ -57,9 +57,11 @@ def transcribe_local(media, workdir):
         wav = os.path.join(td, "audio.wav")
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(media), "-ac", "1", "-ar", "16000", "-vn", wav], check=True)
         oj = os.path.join(td, "w")
-        # -ng = CPU only. On the Intel MacBook (i9-9880H) the default Metal/GPU path decodes to
-        # garbage ("the the the", "0 0 0") on real speech; CPU is correct. Verified 2026-10-23.
-        subprocess.run(["whisper-cli", "-m", model, "-f", wav, "-ml", "1", "-sow", "-oj", "-of", oj, "-ng",
+        # -ng = CPU only, on Intel Macs only. On the Intel MacBook (i9-9880H) the Metal/GPU path decodes
+        # to garbage ("the the the", "0 0 0") on real speech; CPU is correct (verified 2026-10-23).
+        # On Apple silicon the GPU output is identical to CPU and 16x faster (verified 2026-12-16).
+        gpu_off = ["-ng"] if platform.machine() == "x86_64" else []
+        subprocess.run(["whisper-cli", "-m", model, "-f", wav, "-ml", "1", "-sow", "-oj", "-of", oj, *gpu_off,
                         "-t", str(os.cpu_count() or 4)], check=True, capture_output=True)
         data = json.load(open(oj + ".json"))
     flat = []
