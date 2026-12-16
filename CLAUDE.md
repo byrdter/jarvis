@@ -150,6 +150,13 @@ grep -oiE '\b(realis\w*|recognis\w*|organis\w*|standardis\w*|customis\w*|utilis\
 Read the hits rather than blind-replacing — `specialist` and `analysis` are correct American English
 and will show up as false positives.
 
+## Terry's on-camera videos: the video workspace (2026-12-16)
+
+Terry's own channel is **on camera** (his camera and teleprompter). Those videos are made in the folder
+workspace `~/code/jarvis-brain/workspaces/video/` (after Jake Van Clief's ICM): read its `AGENTS.md`, then
+only the current stage's `CONTEXT.md`. Six stages: script → take → words → cues → scene → render, a Terry
+check at each gate. Everything below about faceless video applies to **Byrddynasty only**.
+
 ## Byrddynasty Video Content
 
 **CRITICAL — for ANY video work (Byrddynasty / faceless / "Understanding AI" / produce a video
