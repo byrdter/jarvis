@@ -23,7 +23,7 @@ Config lives in ~/.config/jarvis/ebsco.json, not in this public repo:
              "and": "optional extra EBSCO query, e.g. TI artificial intelligence"}, ...]}
 PDFs go to ~/JARVIS-Research/licensed-pdfs (not Dropbox: launchd jobs are denied Dropbox access). Needs: pip install playwright (uses the installed Google Chrome, no browser download).
 """
-import argparse, datetime, fcntl, json, random, re, subprocess, sys, time, urllib.request
+import argparse, datetime, fcntl, hashlib, json, random, re, subprocess, sys, time, urllib.request
 from pathlib import Path
 
 PORT = 9333
@@ -216,7 +216,7 @@ def log(msg):
 
 def notify_once(msg):
     """Telegram via the server's bot (the token lives only there), at most once a day per message kind."""
-    flag = LOG.parent / f"ebsco-notified-{datetime.date.today()}-{abs(hash(msg)) % 10**6}"
+    flag = LOG.parent / f"ebsco-notified-{datetime.date.today()}-{hashlib.sha1(msg.encode()).hexdigest()[:8]}"
     if flag.exists():
         return
     py = "import sys; sys.path.insert(0, '/root/bin/jarvis-jobs'); sys.path.insert(0, __import__('os').path.expanduser('~/bin/jarvis-jobs')); import jarvis_jobs; jarvis_jobs.tg_send(sys.stdin.read())"
