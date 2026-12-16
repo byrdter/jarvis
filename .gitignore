@@ -360,11 +360,9 @@ asset-library/*
 .agents/skills/jarvis-video-production/tools/raw-probe/
 .agents/skills/jarvis-video-production/tools/demand-probe.csv
 
-# Auto-regenerated each session with a claude-mem context block (session
-# observations, internal paths, project detail). This repo is public, and the
-# hook rewrites the file constantly, so tracking it re-leaks silently.
-# The beads guidance it carries is generic and lives in CLAUDE.md / `bd prime`.
-AGENTS.md
+# AGENTS.md is tracked again (2026-12-16): it is the engine's router for every model. It was ignored
+# because claude-mem used to inject private session context into it; claude-mem is not installed.
+# If it ever comes back, check `git diff AGENTS.md` before committing.
 
 # format-index discovery pool: regenerable from vidIQ, grows unbounded
 .agents/skills/jarvis-video-production/tools/raw/

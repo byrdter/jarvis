@@ -9,7 +9,7 @@ the nightly reflection). Two passes:
   2. Claude reads the brain (read-only tools) for what code can't judge: contradictions between
      pages, facts that look outdated, duplicate pages.
 The report goes to audits/YYYY-MM-DD.md in the brain; the brief gets one line. Nothing in the brain
-changes until Terry replies "fix the audit" (or "fix 1, 3"); see CLAUDE.md.
+changes until Terry replies "fix the audit" (or "fix 1, 3"); see the brain's workspaces/daily-brain/replies.md.
 
 Usage: audit.py [--force] [--no-commit]   (JARVIS_DRY=1 prints the report and touches nothing)"""
 import json

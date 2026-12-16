@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-CLI pin gate — assert the installed hyperframes matches the pin in CLAUDE.md.
+CLI pin gate — assert the installed hyperframes matches the pin in CHANNEL-RULES.md.
 
     python3 check-cli-pin.py              # assert; exit 1 on mismatch
     python3 check-cli-pin.py --stamp DIR  # ...and record the version into DIR/.cli-version
@@ -29,11 +29,11 @@ import os, re, subprocess, sys, argparse
 
 # tools -> jarvis-video-production -> skills -> .agents -> repo root  (FOUR levels)
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", ".."))
-CLAUDE_MD = os.path.join(REPO, "CLAUDE.md")
+CLAUDE_MD = os.path.join(REPO, ".agents/skills/jarvis-video-production/CHANNEL-RULES.md")
 
 
 def pinned():
-    """The pin is declared in CLAUDE.md — one source of truth, not three."""
+    """The pin is declared in CHANNEL-RULES.md — one source of truth, not three."""
     try:
         txt = open(CLAUDE_MD, encoding="utf8").read()
     except OSError:
@@ -53,26 +53,26 @@ def installed():
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Assert hyperframes matches the CLAUDE.md pin")
+    ap = argparse.ArgumentParser(description="Assert hyperframes matches the CHANNEL-RULES.md pin")
     ap.add_argument("--stamp", metavar="DIR", help="write DIR/.cli-version at batch start")
     ap.add_argument("--verify", metavar="DIR", help="fail if DIR/.cli-version disagrees with installed")
     a = ap.parse_args()
 
     want, have = pinned(), installed()
     if not want:
-        print("FAIL  could not read the pin from CLAUDE.md", file=sys.stderr); sys.exit(2)
+        print("FAIL  could not read the pin from CHANNEL-RULES.md", file=sys.stderr); sys.exit(2)
     if not have:
         print("FAIL  `hyperframes --version` produced no version — is it installed?", file=sys.stderr)
         sys.exit(2)
 
     bad = (want != have)
-    print(f"  pin (CLAUDE.md): {want}")
+    print(f"  pin (CHANNEL-RULES.md): {want}")
     print(f"  installed:       {have}   {'MISMATCH' if bad else 'ok'}")
 
     if bad:
         print(f"\nFAIL  the binary is not the pinned version.\n"
               f"  Either re-pin and RE-RENDER THE WHOLE BATCH (PIPELINE.md Step 5):\n"
-              f"      update CLAUDE.md to {have}, then re-render every scene\n"
+              f"      update CHANNEL-RULES.md to {have}, then re-render every scene\n"
               f"  or pin the binary back:\n"
               f"      npm install -g hyperframes@{want}\n"
               f"  Do not render a batch across two versions.", file=sys.stderr)

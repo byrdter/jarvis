@@ -147,7 +147,7 @@ Cloned 2026-07-08 (public `heygen-com` repos), stored on the **ORICO drive** to 
   `registry/examples/`), `examples/`, `docs/`, and `skills/` (same skill docs as the plugin, at HEAD).
 - **`hyperframes-launch-video/`** — the flagship launch film (heavy: renders + assets).
 - **CLI is pinned:** run the global `hyperframes` — NEVER bare `npx hyperframes` (version roulette).
-  **The version number is not repeated here** — it lives in `CLAUDE.md` and is parsed from there by
+  **The version number is not repeated here** — it lives in `CHANNEL-RULES.md` and is parsed from there by
   `tools/check-cli-pin.py`. Restating it in this file is what let the pin go stale for a week.
   The global binary **self-updates** (0.7.42 → 0.7.72 → 0.7.87 → 0.7.88, the last two unprompted
   mid-session): stamp at batch start, verify before assembly, and when it moves re-render the whole

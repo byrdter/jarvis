@@ -190,7 +190,7 @@ HyperFrames render failures — a render can report success while producing noth
 > from a newer version then renders wrong or fails silently. The binary lives at
 > `/opt/homebrew/bin/hyperframes`; re-pin with `npm install -g hyperframes@<ver>`.
 >
-> **The version number is NOT repeated here — it lives in `CLAUDE.md` and nowhere else.**
+> **The version number is NOT repeated here — it lives in `CHANNEL-RULES.md` (this skill's folder; moved from the engine's CLAUDE.md 2026-12-16) and nowhere else.**
 > `tools/check-cli-pin.py` parses it out of that one line. This doc used to restate it, and the
 > restatement went stale: the pin read 0.7.72 in three files for a week while 0.7.84+ was installed,
 > which produced one mixed-version master (messi-ai-investor). Do not reintroduce the number here —
@@ -208,7 +208,7 @@ HyperFrames render failures — a render can report success while producing noth
 > python3 tools/check-cli-pin.py --stamp <batch-dir>    # at batch start, before render 1
 > python3 tools/check-cli-pin.py --verify <batch-dir>   # before assemble-master.py
 > ```
-> It reads the pin from CLAUDE.md (one source of truth, not three), compares it to
+> It reads the pin from CHANNEL-RULES.md (one source of truth, not three), compares it to
 > `hyperframes --version`, and exits non-zero on mismatch or on mid-batch drift. Verified
 > 2026-08-01 against all three cases including a simulated mid-batch move.
 >

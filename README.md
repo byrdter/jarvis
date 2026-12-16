@@ -63,7 +63,7 @@ with a regular Claude subscription.
 
 | Path | What it is |
 |---|---|
-| [`CLAUDE.md`](CLAUDE.md) | Project rules every session follows (language, memory, video standards, session close) |
+| [`AGENTS.md`](AGENTS.md) | The short router every session and every model reads first; `CLAUDE.md` just loads it |
 | [`.claude/hooks/`](.claude/hooks/) | Session hooks: load the brain at startup, recall relevant memories, save state before compaction |
 | [`infra/server/`](infra/server/) | The always-on server: hardening script, the Telegram chat service, and the scheduled jobs (brain sync, heartbeat, brief, preflight, watchdog) with an installer |
 | [`docs/jarvis-2.0/`](docs/jarvis-2.0/) | The current plan ([`PLAN.md`](docs/jarvis-2.0/PLAN.md)) and the server plan ([`SERVER-PLAN.md`](docs/jarvis-2.0/SERVER-PLAN.md)) |
@@ -90,7 +90,7 @@ brain repo, Telegram, the personality interview, and the always-on server. Next:
 This isn't packaged as a product yet, but the pieces are reusable:
 
 1. Install [Claude Code](https://claude.ai/code) and clone this repo.
-2. Read [`CLAUDE.md`](CLAUDE.md) and adapt the rules to your own work.
+2. Read [`AGENTS.md`](AGENTS.md) and adapt the rules to your own work.
 3. For the always-on part, follow [`docs/jarvis-2.0/SERVER-PLAN.md`](docs/jarvis-2.0/SERVER-PLAN.md): a
    small cloud server, Tailscale, Claude Code's Telegram channel, then
    [`infra/server/jobs/install.sh`](infra/server/jobs/install.sh) for the scheduled jobs.

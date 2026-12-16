@@ -39,7 +39,7 @@ Check `bd ready` for open engineering tasks and `bd memories <keyword>` for buil
 
 ## Memory Doctrine
 
-**`CLAUDE.md` § "Memory doctrine" is the single source of truth.**
+**`docs/MEMORY.md` ("Memory doctrine") is the single source of truth.**
 - **Durable cross-body facts** go to `~/code/jarvis-brain` (append to `daily/YYYY-MM-DD.md` or let `.claude/hooks/memory_flush.py` flush automatically at session end/compaction; nightly `reflect.py` promotes them into `MEMORY.md`, `USER.md`, and `wiki/`).
 - **Build-time gotchas** go to `bd remember` (searchable via `bd memories <keyword>`).
 - **Never edit `SOUL.md` directly** — propose changes in `~/code/jarvis-brain/proposals/soul.md`.

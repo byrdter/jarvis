@@ -1,0 +1,63 @@
+# Research fetchers: EBSCO, publishers, Tier 3
+
+> Moved here from the engine's CLAUDE.md on 2026-12-16, word for word. The judgment rules (prompts, design tiers,
+> publisher link patterns) live in the brain's research workspace: `~/code/jarvis-brain/workspaces/ai-absorption/START-HERE.md`.
+> This file is the operating manual for the scripts in this folder.
+
+## Library journals via EBSCO (2026-12-14)
+
+Full-text PDFs of top journals come from Terry's university library access, fetched by
+`infra/laptop/ebsco-fetch.py` through a dedicated, script-driven Chrome window (port 9333, profile
+`~/.local/share/jarvis/ebsco-chrome`; Terry's own Chrome is never touched). Terry signs in there by hand;
+everything else is automatic: `hourly.sh` runs `run-queue`, which works through the journal queue in
+`~/.config/jarvis/ebsco.json` at human pace (12-30 s apart, 150 PDFs/day cap, the library license bans
+bulk downloading), puts PDFs in `~/JARVIS-Research/licensed-pdfs/<CODE>/` and text in
+`jarvis-brain/raw/research/journals/<CODE>/`. When the window is closed or the sign-in has expired it messages
+Terry on Telegram once a day. **When Terry says "open EBSCO":** run `python3 -P infra/laptop/ebsco-fetch.py open`
+and tell him to click "Sign in to your institution" in that window. It stops on any challenge page; never
+try to get around one. EBSCO names some journals differently (e.g. "Information Systems Research (INFORMS)"); search by ISSN
+(`IS 10477047`) when a name finds nothing. Business Source Premier has PDFs for AMR, ISR, OS, MISQ, AMJ, ASQ,
+AM Annals, HBR and Management Science (the last two queued for AI papers only). SMJ, JMS, JMIS, JAIS, EJIS,
+Research Policy, SMR and CMR only link out to publisher sites; JSIS and MISQE aren't there.
+
+**Publisher journals (2026-12-14):** `infra/laptop/publisher-fetch.py` gets journals straight from the publisher in
+the same window: Wiley (SMJ, JMS, ISJ, SEJ, JPIM) and Taylor & Francis (JMIS, EJIS). The library's OpenAthens
+sign-in carries over, so there's no second sign-in. Crossref lists the articles; the publisher serves only each article
+page and its PDF, 20-40 s apart, at most 100 a day per publisher (counted apart from EBSCO's 150). `hourly.sh` runs
+EBSCO and each publisher side by side. Queues are in `~/.config/jarvis/publishers.json` under `queues.<publisher>`:
+add a journal by ISSN. Another publisher is one folder with a `source.toml` (its article-page and PDF URL patterns) under
+`jarvis-brain/workspaces/ai-absorption/pipelines/01-collect/sources/`. It stops
+on any challenge page, exactly like the EBSCO fetcher. Not yet covered: Research Policy (Elsevier), JAIS (AIS), SMR, CMR.
+
+**Where the PDFs live (2026-12-15):** downloads land in `~/JARVIS-Research/licensed-pdfs/` only briefly. Each hour
+`hourly.sh` copies them to Google Drive (`gdrive:JARVIS-Research/licensed-pdfs`, rclone remote on the byrddynasty.com
+Workspace account, 5 TB). At :40 `com.jarvis.papers-to-orico` moves PDFs older than 3 h to
+`/Volumes/ORICO/JARVIS-Research/licensed-pdfs/`, and at :55 `com.jarvis.papers-to-drive` mirrors ORICO to Drive.
+Manifests and ledgers stay on the laptop (the downloaders read them to skip what they have). Both jobs run a pinned
+rclone (`~/.local/share/jarvis/bin/rclone`) directly, because macOS blocks launchd jobs from external drives: that one
+binary has Full Disk Access, nothing else. If ORICO is unplugged, PDFs wait on the laptop. To re-extract text from a
+moved PDF, read it from ORICO. The rclone remote uses rclone's shared Google client ID, which Google is retiring;
+if uploads start failing, the fix is Terry's own OAuth client ID (rclone.org/drive/#making-your-own-client-id).
+
+## Tier 3: openly licensed development evaluations (2026-12-15)
+
+Cards from library journal texts are internal-only. `infra/laptop/tier3-collect.py` gathers evaluations of
+digital and AI programs in developing countries whose license allows commercial use, so their cards can go
+into paid proposal work with attribution. Sources: the World Bank Documents & Reports API (Policy Research
+Working Papers, text from the Bank's own .txt) and CC BY / CC0 studies found through OpenAlex. The license
+is always read from OpenAlex's location record (the World Bank's Open Knowledge Repository lists PRWPs as
+cc-by), never assumed; no commercial license means not collected. **Not used:** 3ie's portal (its terms bar
+commercial use of 3ie material), J-PAL (no license stated), IEG's site (Cloudflare challenge). Steps:
+`discover` (keyword rules: method + digital/AI + developing country) → `screen` (Claude scores each abstract
+for relevance, rigor, venue) → `fetch --top N` → `evidence-cards.py extract <ids>`. Data in
+`jarvis-brain/raw/research/tier3/`. Commercial-eligible cards carry an `attribution` line for the CC BY credit.
+
+## Research workspace (2026-12-16)
+
+The research pipeline's instructions and judgment calls live as plain files in
+`jarvis-brain/workspaces/ai-absorption/` (read its `START-HERE.md`), not in Python. `evidence-cards.py`,
+`tier3-collect.py` and `publisher-fetch.py` read their prompts, the design-strength tiers and each
+publisher's link patterns from there. Change *how* the research is judged by editing those files; license
+rules and download limits stay in code (`opinions/licensing.md` lists them). A new publisher is a new folder
+under `pipelines/01-collect/sources/` with a `source.toml`.
+

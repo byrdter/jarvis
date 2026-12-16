@@ -5,6 +5,9 @@ description: Use when planning, producing, revising, QAing, or packaging Jarvis,
 
 # Jarvis Video Production
 
+> **Read [CHANNEL-RULES.md](CHANNEL-RULES.md) first.** It holds the channel's standing rules (faceless,
+> HyperFrames floor, CLI pin, retention standard) that used to sit in the engine's CLAUDE.md.
+
 This is the canonical production operator for Jarvis video work across channels. It packages one
 shared development and production core so Codex and Claude Code use the same standards. **Always load
 the active channel profile:** the profile changes editorial scope, audience promise, packaging assets,
