@@ -18,7 +18,7 @@ import subprocess
 import sys
 from datetime import date, timedelta
 
-from jarvis_jobs import BRAIN, CFG, DRY, ask_claude, log, now_local, read_state, write_state
+from jarvis_jobs import BRAIN, CFG, DRY, ask_claude, log, now_local, read_state, stage_prompt, write_state
 
 JOB = "audit"
 STALE_DAYS = 90
@@ -71,24 +71,7 @@ def code_checks(today: date) -> list[dict]:
 
 def model_review(local, code_found: list[dict]) -> tuple[list[dict], str]:
     listed = "\n".join(f"- {f['where']}: {f['what']}" for f in code_found) or "(none)"
-    prompt = f"""You are JARVIS doing the weekly audit of your own brain at {BRAIN}. Today is {local:%Y-%m-%d}.
-READ ONLY: do not edit, create or delete anything. Use Read, Grep and Glob.
-
-Read MEMORY.md, USER.md, wiki/index.md, then every page under wiki/ (skip wiki/log.md and raw/).
-Look only for problems code can't find:
-- contradiction: two places say different things about the same fact (give both places).
-- outdated: a fact the rest of the brain shows is no longer true (e.g. a plan that already happened,
-  a model or tool that was replaced, a status that changed).
-- duplicate: two pages that cover the same subject and should be merged.
-Be strict: report a problem only when you can point to the text. No style notes, no "could add".
-At most 12 findings, most important first. For each, propose one concrete fix.
-
-Already found by code (don't repeat these):
-{listed}
-
-Reply with ONLY a JSON object, no code fence:
-{{"findings": [{{"kind": "contradiction|outdated|duplicate", "where": "<path(s)>", "what": "<the problem, quoting briefly>", "fix": "<the change to make>"}}],
-  "note": "<one sentence on the brain's overall shape>"}}"""
+    prompt = stage_prompt("07-audit", brain=BRAIN, today=f"{local:%Y-%m-%d}", code_findings=listed)
     raw = ask_claude(prompt, timeout=1500,
                      extra=["--add-dir", str(BRAIN), "--allowedTools", "Read,Grep,Glob"])
     data = json.loads(raw[raw.index("{"): raw.rindex("}") + 1])

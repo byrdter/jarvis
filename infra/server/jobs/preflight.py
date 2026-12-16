@@ -9,7 +9,7 @@ import sys
 import time
 from datetime import timedelta
 
-from jarvis_jobs import CFG, ENGINE, STATE, TG_DIR, log, now_local, read_state, write_state, tg_send
+from jarvis_jobs import CFG, ENGINE, STAGES, STATE, TG_DIR, log, now_local, read_state, write_state, tg_send
 
 JOB = "preflight"
 
@@ -63,6 +63,13 @@ def checks() -> list[tuple[str, bool, str]]:
     out.append(("Tailscale up", online, "running" if online else ts.stdout[:80]))
 
     out.append(("Telegram token present", (TG_DIR / ".env").exists(), ""))
+
+    # The jobs' prompts live in the brain (workspaces/daily-brain); a missing one stops that job.
+    need = ["02-curate/prompt.md", "02-curate/late-transcripts.md", "02-curate/library-documents.md",
+            "04-brief/prompt.md", "05-heartbeat/prompt.md", "05-heartbeat/mail-check.md",
+            "06-reflect/prompt.md", "07-audit/prompt.md"]
+    missing = [f for f in need if not (STAGES / f).is_file()]
+    out.append(("Job prompts present in the brain", not missing, ", ".join(missing)))
     return out
 
 

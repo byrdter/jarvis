@@ -7,7 +7,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 from jarvis_jobs import (BRAIN, CFG, ask_claude, github_activity, log, mail_and_calendar,
-                         now_local, read_state, tg_send, write_state)
+                         now_local, read_state, stage_prompt, tg_send, write_state)
 from untrusted import RULE, fence, safe_links
 
 JOB = "heartbeat"
@@ -49,16 +49,8 @@ def main(force: bool) -> int:
         log(JOB, "nothing new")
         return 0
 
-    rules = (BRAIN / "HEARTBEAT.md").read_text()
-    prompt = (
-        "You are JARVIS running your scheduled heartbeat. Rules:\n\n" + rules +
-        "\n\n" + RULE + "\n\nWhat changed since the last heartbeat:\n" +
-        fence("changes", "- " + "\n- ".join(new)) + "\n\n"
-        "Decide per the 'When to notify' rules. Reply with ONLY a JSON object, no code fence: "
-        '{"notify_now": "<short Telegram message to Terry, or empty string>", '
-        '"for_brief": ["<one line per item to batch into the morning brief>"]}. '
-        "American English, friend's voice, plain words."
-    )
+    prompt = stage_prompt("05-heartbeat", heartbeat_rules=(BRAIN / "HEARTBEAT.md").read_text(),
+                          security_rule=RULE, changes=fence("changes", "- " + "\n- ".join(new)))
     raw = ask_claude(prompt)
     try:
         decision = json.loads(raw[raw.index("{"): raw.rindex("}") + 1])

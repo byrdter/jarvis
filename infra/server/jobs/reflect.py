@@ -16,7 +16,7 @@ import sys
 from datetime import timedelta
 
 from brain_edit import guarded_edit
-from jarvis_jobs import BRAIN, CFG, ENGINE, HOME, log, now_local, read_state, write_state
+from jarvis_jobs import BRAIN, CFG, ENGINE, HOME, log, now_local, read_state, stage_prompt, write_state
 
 JOB = "reflect"
 ALLOWED = ("MEMORY.md", "USER.md", "proposals/", "wiki/")
@@ -46,32 +46,8 @@ def main(argv) -> int:
         return 0
     log_list = "\n".join(f"- {p}" for p in logs)
 
-    prompt = f"""You are JARVIS doing your nightly reflection. Today is {local:%A, %B %-d, %Y}.
-Turn what happened into durable memory. Be a careful editor: precise, brief, never inventing.
-
-Read first: {BRAIN}/SOUL.md, {BRAIN}/USER.md, {BRAIN}/MEMORY.md, {BRAIN}/wiki/index.md, and these
-daily logs (written since the last reflection on {since}):
-{log_list}
-
-Then update, in this order:
-1. MEMORY.md, the headline layer every session loads. Keep its sections and its tag rules:
-   - [S] state facts: overwrite the old line when the truth changed (the server went live, a plan
-     changed). Remove lines that are no longer true.
-   - [E] events: append dated one-liners for decisions and milestones that will matter in a month.
-     Drop or merge [E] lines older than about 60 days unless they still explain a current choice.
-   - Keep it under 150 lines. Detail belongs in wiki pages; MEMORY.md points to them.
-2. USER.md: only facts about Terry himself that he stated or clearly showed (how he works,
-   preferences, constraints, goals). Add the date. Don't restate what's already there.
-3. wiki/: update or create pages under wiki/projects/ for the projects worked on (current state,
-   what's next, key dated events), and wiki/tools/ when we learned something durable about a
-   tool. Update wiki/index.md and append to wiki/log.md. Never edit wiki/CURATION.md.
-4. SOUL.md: never edit it. If the logs show Terry correcting how JARVIS talks or behaves, append a
-   dated proposal to proposals/soul.md (create it if missing): the proposed change and the
-   evidence. Terry decides.
-Never touch daily/ (append-only), scripts/, or anything else. No secrets in any file.
-
-When done, print exactly one final line and nothing after it:
-REFLECTED {{"memory": ["<one line per MEMORY.md change>"], "user": ["..."], "wiki": ["<page: what>"], "soul_proposals": ["..."], "summary": "<one sentence: what tonight's reflection captured>"}}"""
+    prompt = stage_prompt("06-reflect", today=f"{local:%A, %B %-d, %Y}", brain=BRAIN, since=since,
+                          daily_logs=log_list)
 
     result = guarded_edit(JOB, prompt, marker="REFLECTED", timeout=2400,
                           commit="--no-commit" not in argv,
