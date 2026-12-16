@@ -39,17 +39,26 @@ LIC_DIR = f"{RES}/journals"
 CARDS = f"{RES}/evidence-cards"
 T3_PAPERS = f"{RES}/tier3/papers.jsonl"     # openly licensed evaluations (tier3-collect.py)
 T3_DIR = f"{RES}/tier3/fulltext"
+WS = f"{BRAIN}/workspaces/ai-absorption"   # the instructions and judgment calls, as plain files (START-HERE.md)
 SCHEMA_VERSION = 1
-PROMPT_VERSION = 3   # 2 (2026-12-15): keep the paper's hedges, attribute cited work, expert_elicitation design
-                     # 3 (2026-12-15): design/sample describe the STUDY behind the finding, also for recommendations
 MAX_CHARS = 180_000          # ~45k tokens; longer texts are cut (references usually sit at the end)
 
 DESIGNS = ["rct", "field_experiment", "lab_experiment", "natural_or_quasi_experiment", "panel_econometric",
            "cross_sectional_survey", "qualitative_case", "mixed_methods", "design_science",
            "simulation_or_analytical_model", "expert_elicitation", "observational_comparison", "meta_analysis", "systematic_review_or_meta_analysis", "narrative_review", "conceptual"]
-STRONG = {"rct", "field_experiment", "natural_or_quasi_experiment", "meta_analysis"}
-MIDDLE = {"lab_experiment", "panel_econometric", "cross_sectional_survey", "mixed_methods", "qualitative_case",
-          "design_science", "systematic_review_or_meta_analysis", "observational_comparison"}   # a review without pooled effects is not "high"
+
+
+def ws_text(rel):
+    """An instruction file from the workspace, exactly as written (it is sent to a model word for word)."""
+    path = f"{WS}/{rel}"
+    if not os.path.exists(path):
+        sys.exit(f"Missing {path}: the research workspace is in the brain repo (pull it).")
+    return open(path, encoding="utf-8").read()
+
+
+_strength = yaml.safe_load(ws_text("opinions/evidence-strength.yaml"))   # which designs earn high / medium
+STRONG, MIDDLE = set(_strength["high"]), set(_strength["medium"])
+PROMPT_VERSION = yaml.safe_load(ws_text("pipelines/03-cards/version.yaml"))["version"]   # history is in that file
 SECTIONS = ["problem_statement", "theory_of_change", "implementation_design", "governance_and_ethics",
             "risk_and_mitigation", "monitoring_and_evaluation", "sustainability_and_scaling"]
 CLAIM_TYPES = ["empirical_finding", "theoretical_proposition", "review_synthesis", "failure_mode",
@@ -144,48 +153,8 @@ def ontology_brief(nodes):
     return "\n".join(f"- {k}: {n['label']}. {n.get('definition', '')}" for k, n in nodes.items())
 
 
-INSTRUCTIONS = """You are extracting EVIDENCE CARDS from one research paper for a scholar who studies AI adoption,
-implementation, absorption and impact, and who writes evidence-backed grant proposals and development tenders.
-
-Rules:
-1. One card per distinct FINDING, 1 to 6 per paper. A finding is a specific claim the paper supports with its own
-   evidence (or, for a conceptual paper, a proposition it argues). Skip background claims the paper only cites.
-   Prefer findings about adoption, implementation, absorption/assimilation, and impact of AI or digital technology.
-2. Write the claim in YOUR OWN plain words, max 40 words. Never copy sentences into the claim.
-   KEEP THE PAPER'S STRENGTH. If the paper says "can", "may", "might", "some", "in one department", or offers a
-   recommendation, the claim says so too. Never upgrade "can" to "tends to", "some" to "most", "might" to "should",
-   a recommendation to a finding, or a proposition to a demonstrated result. If a result held in only some cases
-   or groups, say which. A second reviewer checks every claim against the paper for exactly this.
-   Do not present prior work the paper CITES (e.g. "Smith 2019 found...") as this paper's finding.
-3. Numbers: report an effect size or number ONLY if it appears in the paper, exactly as written. Never round,
-   convert or invent. If the paper gives no number, effect_size is null. Do not put numbers in the claim unless
-   they are in the paper.
-4. instruments: only scales, indices or measures the paper NAMES (e.g. "UTAUT performance expectancy scale").
-   kpis: measurable indicators a program could track, grounded in what the paper measured. Empty lists are fine.
-5. failure_modes and boundary_conditions: only what the paper shows or argues, not general wisdom.
-   design and sample describe the STUDY THAT PRODUCED THE EVIDENCE, never the kind of claim. A recommendation,
-   managerial implication or model drawn from an empirical study takes that study's design and sample (claim_type
-   already marks it as a recommendation or proposition). If the paper has several studies, use the one(s) behind
-   this finding. Use conceptual only when the paper collects no data of its own. Survey plus interviews is
-   mixed_methods. A comparison of existing data across countries, firms or people with matching, weighting or
-   controls (entropy balancing, propensity scores, regression on one cross-section) is observational_comparison,
-   not a survey; cross_sectional_survey is for data the authors collected by questionnaire. Expert panels scoring factors (DEMATEL, AHP, Delphi, ISM) are expert_elicitation, not a survey.
-   A review essay or a review of books is narrative_review.
-   sample: who or what was studied, with the counts the paper gives (e.g. "101 Prolific participants (Exp. 1);
-   144 (Exp. 2)"). Include every data source behind the finding. If the paper collects no data, sample is null;
-   never describe the argument or the literature as a sample unless it is a systematic review's article count.
-6. ontology_nodes: pick from the node list below (IDs only); primary_node is the single best fit.
-7. evidence_quote: copy 15 to 50 consecutive words from the paper's BODY that most directly support the claim,
-   character for character, with no ellipses or edits. quote_location: the section heading it sits under.
-   This quote is checked by a script against the source text; a quote that is not in the text voids the card.
-8. grant_translation: one or two sentences, no academic jargon, saying how a proposal would use this finding
-   (which section, what it justifies). Do not overstate: a qualitative case justifies a risk, not an effect size.
-9. geographies: e.g. "united_states", "sub_saharan_africa", "global", "not_reported". sectors / org_types: short
-   snake_case words (public_sector, healthcare, university, sme, consulting, ngo, ...).
-10. American English.
-
-Return ONLY a JSON object matching this schema (no prose, no code fence):
-"""
+# What a good card is: pipelines/03-cards/prompt.md (raise the number in version.yaml when it changes).
+INSTRUCTIONS = ws_text("pipelines/03-cards/prompt.md")
 
 
 def build_prompt(p, nodes, text_or_path, inline=True):
@@ -363,30 +332,8 @@ XSCHEMA = {"type": "object", "additionalProperties": False, "properties": {
     "required": ["claim", "effect_size", "design", "design_should_be", "sample", "mechanism",
                  "boundary_conditions", "primary_node_fit", "better_node", "overall", "issues"]}
 
-XPROMPT = """You are an independent second reviewer auditing an EVIDENCE CARD that another AI model extracted from a
-research paper. Be skeptical: your job is to catch overstatement, wrong numbers, a wrong study design, a
-mechanism or boundary condition the paper does not actually state, or a poor ontology mapping.
-
-Read the paper's full text at: {src}
-(Read it with shell commands such as sed or grep; it is long, so search for the relevant passages, but read
-enough to judge the claim in context, including the methods section.)
-
-Grade each field of the card against the paper:
-- claim: supported (the paper says this), partly (overstated, missing a key qualifier, or mixes findings), not_supported
-- effect_size / sample: correct, wrong (say the right value in issues), or not_applicable if the card reports none
-- design: correct or wrong; if wrong, put the right one in design_should_be (one of: {designs}); else ""
-- mechanism, boundary_conditions: supported / partly / not_supported by the paper
-- primary_node_fit: does the ontology node below fit the finding? good / acceptable / poor; better_node = a
-  better node ID if poor, else ""
-- overall: agree (no real problems), minor_issues (wording or small omissions), disagree (a substantive error)
-- issues: short, specific notes, each citing what the paper actually says. Empty if none.
-Use American English. Return only the JSON object.
-
-Ontology node on the card: {node}
-
-THE CARD:
-{card}
-"""
+# What the second reviewer checks: pipelines/04-check/prompt.md, a template with {src} {designs} {node} {card}.
+XPROMPT = ws_text("pipelines/04-check/prompt.md")
 
 
 def tg(msg):

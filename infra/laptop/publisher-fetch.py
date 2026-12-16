@@ -25,7 +25,7 @@ Config lives in ~/.config/jarvis/publishers.json, not in this public repo:
 PDFs go to ~/JARVIS-Research/licensed-pdfs/<CODE>/, text to jarvis-brain/raw/research/journals/<CODE>/
 (the same places and manifest format as ebsco-fetch.py, whose extractor this reuses).
 """
-import argparse, datetime, fcntl, html, importlib.util, json, random, re, sys, time, urllib.parse, urllib.request
+import argparse, datetime, fcntl, html, importlib.util, json, random, re, sys, time, tomllib, urllib.parse, urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -34,14 +34,17 @@ ef = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ef)  # shared: the Chrome window, log, Telegram notice, text extractor
 
 CFG = Path.home() / ".config/jarvis/publishers.json"
-# Each publisher: its site, the article page a reader opens, and the PDF link on that page.
-PUBLISHERS = {
-    "wiley": {"name": "Wiley", "home": "https://onlinelibrary.wiley.com", "host": "wiley.com",
-              "page": "/doi/{doi}", "pdf": "/doi/pdfdirect/{doi}?download=true"},
-    "tandf": {"name": "Taylor & Francis", "home": "https://www.tandfonline.com", "host": "tandfonline.com",
-              "page": "/doi/full/{doi}", "pdf": "/doi/pdf/{doi}?download=true"},
-}
-PUB = PUBLISHERS["wiley"]  # set from --publisher in main
+# Each publisher is a folder in the research workspace with a source.toml: its site, the article page a reader
+# opens, and the PDF link on that page. Add a publisher by adding a folder; no code change.
+SOURCES = Path.home() / "code/jarvis-brain/workspaces/ai-absorption/pipelines/01-collect/sources"
+PUBLISHERS = {}
+for _f in sorted(SOURCES.glob("*/source.toml")):
+    _s = tomllib.loads(_f.read_text(encoding="utf-8"))
+    if _s.get("kind") == "publisher":
+        PUBLISHERS[_f.parent.name] = {k: _s[k] for k in ("name", "home", "host", "page", "pdf")}
+if not PUBLISHERS:
+    sys.exit(f"No publisher folders in {SOURCES}: the research workspace is in the brain repo (pull it).")
+PUB = next(iter(PUBLISHERS.values()))  # set from --publisher in main
 CHALLENGE = re.compile(r"just a moment|verify you are human|unusual (traffic|activity)|are you a robot|captcha", re.I)
 SKIP_TITLE = re.compile(r"^(issue information|erratum|errata|corrigendum|correction|retraction|editorial board|"
                         r"reviewers|thank you to our reviewers|masthead|table of contents)", re.I)

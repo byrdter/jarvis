@@ -305,7 +305,8 @@ the same window: Wiley (SMJ, JMS, ISJ, SEJ, JPIM) and Taylor & Francis (JMIS, EJ
 sign-in carries over, so there's no second sign-in. Crossref lists the articles; the publisher serves only each article
 page and its PDF, 20-40 s apart, at most 100 a day per publisher (counted apart from EBSCO's 150). `hourly.sh` runs
 EBSCO and each publisher side by side. Queues are in `~/.config/jarvis/publishers.json` under `queues.<publisher>`:
-add a journal by ISSN. Another publisher is one entry in `PUBLISHERS` (its article-page and PDF URL patterns). It stops
+add a journal by ISSN. Another publisher is one folder with a `source.toml` (its article-page and PDF URL patterns) under
+`jarvis-brain/workspaces/ai-absorption/pipelines/01-collect/sources/`. It stops
 on any challenge page, exactly like the EBSCO fetcher. Not yet covered: Research Policy (Elsevier), JAIS (AIS), SMR, CMR.
 
 **Where the PDFs live (2026-12-15):** downloads land in `~/JARVIS-Research/licensed-pdfs/` only briefly. Each hour
@@ -338,6 +339,15 @@ When Terry asks for a second opinion, "ask the council", or consensus across mod
 neutral prompt to Codex; Claude records its own answer first, then reports both verdicts,
 disagreements in Codex's own words, and its synthesis last, labeled as Claude's. **Codex only:** no
 Gemini (Google dropped its CLI for personal sign-ins and Terry won't pay for the API). Don't propose it.
+
+## Research workspace (2026-12-16)
+
+The research pipeline's instructions and judgment calls live as plain files in
+`jarvis-brain/workspaces/ai-absorption/` (read its `START-HERE.md`), not in Python. `evidence-cards.py`,
+`tier3-collect.py` and `publisher-fetch.py` read their prompts, the design-strength tiers and each
+publisher's link patterns from there. Change *how* the research is judged by editing those files; license
+rules and download limits stay in code (`opinions/licensing.md` lists them). A new publisher is a new folder
+under `pipelines/01-collect/sources/` with a `source.toml`.
 
 ## Searching the brain (2026-11-17)
 

@@ -28,6 +28,7 @@ import argparse, html, json, os, re, subprocess, sys, time, urllib.parse, urllib
 from pathlib import Path
 
 BASE = Path.home() / "code/jarvis-brain/raw/research/tier3"
+WS = Path.home() / "code/jarvis-brain/workspaces/ai-absorption"   # instructions as plain files (START-HERE.md)
 CAND, PAPERS, TEXT = BASE / "candidates.jsonl", BASE / "papers.jsonl", BASE / "fulltext"
 API_UA = "jarvis-research-harvest/1.0"
 WEB_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
@@ -179,20 +180,11 @@ SCREEN_SCHEMA = {"type": "object", "properties": {"items": {"type": "array", "it
     "id": {"type": "string"}, "relevance": {"type": "integer", "minimum": 0, "maximum": 3},
     "rigor": {"type": "integer", "minimum": 0, "maximum": 3}, "venue_ok": {"type": "boolean"},
     "why": {"type": "string"}}, "required": ["id", "relevance", "rigor", "venue_ok", "why"]}}}, "required": ["items"]}
-SCREEN_PROMPT = """You screen studies for a grant writer who builds evidence-backed proposals for digital and AI
-programs in developing countries (e-government, digital ID, digital finance, edtech, digital health, digital
-agriculture, AI in public services, ICT in universities). Score each study from its title and abstract.
-
-relevance 0-3: 3 = an evaluation of a digital/AI intervention or system in a low- or middle-income country whose
-result a proposal could cite; 2 = useful but indirect (a related setting, a mechanism, a review); 1 = marginal;
-0 = off topic (clinical device studies, pure engineering, high-income only).
-rigor 0-3: 3 = randomized trial, strong quasi-experiment or a systematic review/meta-analysis; 2 = credible
-observational design with a comparison group; 1 = descriptive survey or case; 0 = opinion or unclear.
-venue_ok: false if the outlet looks predatory or unrefereed-low-quality (World Bank and NBER working papers are fine).
-why: at most 15 words. American English. Return JSON only.
-
-STUDIES:
-"""
+# What counts as relevant and rigorous: pipelines/02-screen/prompt.md in the workspace, sent word for word.
+_screen = WS / "pipelines/02-screen/prompt.md"
+if not _screen.exists():
+    sys.exit(f"Missing {_screen}: the research workspace is in the brain repo (pull it).")
+SCREEN_PROMPT = _screen.read_text(encoding="utf-8")
 
 
 def screen(a):
