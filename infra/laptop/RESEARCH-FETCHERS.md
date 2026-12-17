@@ -61,3 +61,7 @@ publisher's link patterns from there. Change *how* the research is judged by edi
 rules and download limits stay in code (`opinions/licensing.md` lists them). A new publisher is a new folder
 under `pipelines/01-collect/sources/` with a `source.toml`.
 
+Concept pages for learners (one per ontology construct) come from `concept-pages.py`: `build`, then
+`check` (Codex), then `revise` (Claude fixes or answers each flag), then `check` again. They land in the
+workspace's `library/concepts/`; how they're made is in `pipelines/05-concepts/CONTEXT.md`.
+
