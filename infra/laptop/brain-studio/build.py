@@ -39,7 +39,7 @@ GROUPS = [
     ("captures", "Captures",        "#fde68a", ["captures/"]),
     ("lab",      "Lab",             "#2dd4bf", ["lab/", "evals/"]),
     ("journal",  "Daily journal",   "#94a3b8", ["daily/"]),
-    ("memory",   "Session memory",  "#818cf8", ["raw/claude-memory/", "raw/jarvis-private-context/"]),
+    ("memory",   "Session memory",  "#818cf8", ["notebooks/", "raw/jarvis-private-context/"]),
     ("sources",  "Sources",         "#64748b", ["raw/"]),
     ("work",     "Working files",   "#78716c", ["audits/", "drafts/", "proposals/"]),
 ]

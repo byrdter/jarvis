@@ -1,6 +1,39 @@
-# Memory: where each kind of fact goes
+# Memory: one home, the brain
 
-> Moved here from the engine's CLAUDE.md on 2026-12-16, word for word. The short version is in `AGENTS.md`.
+> Settled 2026-12-17 (step 4 of the folder-architecture rebuild). Everything JARVIS remembers lives in
+> `~/code/jarvis-brain`, as plain text any model can read. The sections further down are the earlier
+> rules, kept as history.
+
+## Where each thing goes
+
+| What | Where in the brain | Who writes it |
+|---|---|---|
+| Who JARVIS is | `SOUL.md` | Terry only |
+| Terry, and the headline facts | `USER.md`, `MEMORY.md` | nightly reflection (and Terry) |
+| What happened today | `daily/YYYY-MM-DD.md` | automatic, when a Claude session ends or compacts |
+| Curated knowledge (people, projects, tools, concepts) | `wiki/` | morning curator, nightly reflection |
+| Working notes saved mid-task | `notebooks/claude/` | Claude Code, automatically (its memory folder links here) |
+| Build gotchas ("this API does X, not Y") | `notebooks/build-notes.md` | any model: add a `## short-key` section |
+| Sources (papers, transcripts) | `raw/` | intake scripts; never edited |
+
+**Finding things:** `python3 ~/code/jarvis/infra/laptop/brain-ask.py search "question"` searches all of it by
+meaning. On the first message of each Claude session, `.claude/hooks/brain-recall.py` runs that search on the
+message and adds the best matches.
+
+## What was retired on 2026-12-17 (nothing deleted)
+
+- **Claude's notebook in Dropbox** (`jarvis-private/claude-memory/jarvis/memory/`): moved into the brain as
+  `notebooks/claude/`. The Dropbox folder stays as a frozen snapshot with a `MOVED.md` note.
+- **The hourly copy** of that notebook into `raw/claude-memory/`: no longer needed. `raw/claude-memory` is now a
+  link to `notebooks/claude` so old references still work.
+- **`bd remember`**: its 105 notes were exported to `notebooks/build-notes.md`. The beads database keeps them
+  (and `bd prime` still prints them), but new notes go in the brain. `bd` is still the issue tracker.
+- **The smart-recall hook** (asked claude-mem, which isn't installed, so it failed on every prompt): replaced by
+  `brain-recall.py`, which asks the brain.
+
+---
+
+# History: the earlier rules (before 2026-12-17)
 
 ## Memory: the brain is active, `jarvis-private` is cold
 

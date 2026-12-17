@@ -66,10 +66,10 @@ KW = float(os.environ.get("BRAIN_ASK_KW", 0.25))         # weight of the shared-
 # Curated pages beat raw material: daily logs and source dumps mention everything in passing, so they
 # take a small penalty and only win when they are clearly the best match.
 RAW_PENALTY = float(os.environ.get("BRAIN_ASK_RAW", 0.03))
-RAW_PREFIXES = ("daily/", "raw/")
+RAW_PREFIXES = ("daily/", "raw/", "notebooks/")
 
 # What counts as the brain. drafts/ and evals/ are working files, CLAUDE.md is instructions.
-INCLUDE_DIRS = ["wiki", "captures", "daily", "lab", "raw/sources", "raw/claude-memory", "raw/jarvis-private-context",
+INCLUDE_DIRS = ["wiki", "captures", "daily", "lab", "raw/sources", "notebooks", "raw/jarvis-private-context",
                 "raw/reports", "audits", "proposals"]
 INCLUDE_FILES = ["MEMORY.md", "USER.md", "SOUL.md", "HEARTBEAT.md", "CLAUDE.md"]
 

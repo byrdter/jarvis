@@ -84,7 +84,7 @@ When you see those placeholders in any SKILL.md or doc, substitute mentally befo
 
 ### 2. Memory Management
 - Let the hooks save session memory to `${JARVIS_BRAIN}/daily/`; nightly reflection promotes it
-- Durable cross-body facts belong in the brain; build-time gotchas go in `bd remember`
+- Durable cross-body facts belong in the brain; build-time gotchas go in `jarvis-brain/notebooks/build-notes.md` (see `docs/MEMORY.md`)
 - Respect Terry's preferences in `${JARVIS_BRAIN}/USER.md`; never edit `SOUL.md`
 
 ### 3. Skill Execution

@@ -29,7 +29,7 @@
       {
         "hooks": [
           {
-            "command": "bash .claude/hooks/smart-recall.sh",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/brain-recall.py\"",
             "type": "command"
           }
         ],

@@ -27,7 +27,7 @@ For past decisions, people, or project details not in Layer 1, search `jarvis-br
 ```bash
 python3 ~/code/jarvis/infra/laptop/brain-ask.py search "your question" [-k 8]
 ```
-Check `bd ready` for open engineering tasks and `bd memories <keyword>` for build-time gotchas.
+Check `bd ready` for open engineering tasks; build-time gotchas are in `~/code/jarvis-brain/notebooks/build-notes.md` (found by `brain-ask.py search` too).
 
 ### 3. Resume Work Directly
 **Don't ask Terry to re-explain.** State what you see from `MEMORY.md` and recent `daily/` logs, confirm the immediate next step, and proceed.
@@ -41,7 +41,7 @@ Check `bd ready` for open engineering tasks and `bd memories <keyword>` for buil
 
 **`docs/MEMORY.md` ("Memory doctrine") is the single source of truth.**
 - **Durable cross-body facts** go to `~/code/jarvis-brain` (append to `daily/YYYY-MM-DD.md` or let `.claude/hooks/memory_flush.py` flush automatically at session end/compaction; nightly `reflect.py` promotes them into `MEMORY.md`, `USER.md`, and `wiki/`).
-- **Build-time gotchas** go to `bd remember` (searchable via `bd memories <keyword>`).
+- **Build-time gotchas** go to `~/code/jarvis-brain/notebooks/build-notes.md` (a `## short-key` section). `bd remember` is retired (2026-12-17); its notes were exported there.
 - **Never edit `SOUL.md` directly** — propose changes in `~/code/jarvis-brain/proposals/soul.md`.
 
 ## Emergency: If Context Looks Missing

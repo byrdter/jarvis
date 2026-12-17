@@ -38,8 +38,9 @@ This file only routes. Read the one row that matches the task, then only what it
 6. **Search the brain before asking Terry:**
    `python3 ~/code/jarvis/infra/laptop/brain-ask.py search "your question" [-k 8] [--full]`.
    It finds sections by meaning and names the file; read that file, then answer. Use grep for exact strings.
-7. **Memory saves itself.** Session hooks write `jarvis-brain/daily/`; the nightly reflection promotes it.
-   Durable facts go in the brain; build-time gotchas go in `bd remember`. Details: `docs/MEMORY.md`.
+7. **All memory lives in the brain.** Session hooks write `jarvis-brain/daily/` and the nightly reflection
+   promotes it. Build gotchas go in `jarvis-brain/notebooks/build-notes.md` (not `bd remember`). Details:
+   `docs/MEMORY.md`.
 8. **Shell commands non-interactive:** `cp -f`, `mv -f`, `rm -f`, `ssh -o BatchMode=yes`, `apt-get -y`.
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:ca08a54f -->
