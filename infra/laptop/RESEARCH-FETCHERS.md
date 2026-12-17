@@ -65,3 +65,8 @@ Concept pages for learners (one per ontology construct) come from `concept-pages
 `check` (Codex), then `revise` (Claude fixes or answers each flag), then `check` again. They land in the
 workspace's `library/concepts/`; how they're made is in `pipelines/05-concepts/CONTEXT.md`.
 
+
+Grant proposals come from `grant-pipeline.py` (`new`, `run <slug> 01..04`, `check`, `final`, `status`). The stage
+contracts are in the workspace's `pipelines/grant/`; each proposal's folder is `grants/<slug>/`. Stage 02 won't
+run until Terry sets `approved: true` in `01-requirements.md` (`--unapproved` for trials). Nothing is submitted
+by the script; Terry submits through the funder's portal.
