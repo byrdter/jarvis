@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Collect: pull new items from the sources in sources.toml into the inbox, one markdown file each.
+"""Collect: pull new items from the sources in the brain's workspaces/daily-brain/stages/01-collect/sources.toml into the inbox, one markdown file each.
 
 The inbox lives on the server (INBOX, outside git). Nobody reads it; curate.py promotes what matters
 into the brain wiki, and day folders older than INBOX_DAYS are deleted. It doubles as a searchable
@@ -22,10 +22,12 @@ from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
-from jarvis_jobs import CFG, INBOX, WATCH, github_token, log, now_local, read_state, write_state
+from jarvis_jobs import CFG, INBOX, STAGES, WATCH, github_token, log, now_local, read_state, write_state
 
 JOB = "collect"
 HERE = Path(__file__).resolve().parent
+# The source list lives in the brain, so a change reaches the server in 2 minutes with no deploy.
+SOURCES = STAGES / "01-collect/sources.toml"
 UA = "Mozilla/5.0 (compatible; jarvis-collector/1.0)"
 FIRST_RUN_KEEP = 2
 SEEN_CAP = 600
@@ -284,7 +286,7 @@ def expire(days: int, root: Path = INBOX) -> int:
 def main(argv) -> int:
     dry = "--dry-run" in argv
     only = argv[argv.index("--only") + 1] if "--only" in argv else None
-    sources = tomllib.loads((HERE / "sources.toml").read_text())["source"]
+    sources = tomllib.loads(SOURCES.read_text())["source"]
     seen = read_state("collect-seen", {})
     today = now_local().date().isoformat()
     day_dir = INBOX / today

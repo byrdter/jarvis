@@ -24,7 +24,7 @@ ENGINE = HOME / "code/jarvis"
 CLAUDE = str(HOME / ".local/bin/claude")
 # Collected items, one folder per day; outside git, expired after INBOX_DAYS. See collect.py.
 INBOX = Path(os.environ.get("JARVIS_INBOX", HOME / ".local/share/jarvis/inbox"))
-# New videos from channels Terry follows (sources.toml group "watch"). Listed after the brief, never
+# New videos from channels Terry follows (the brain's 01-collect/sources.toml, group "watch"). Listed after the brief, never
 # curated automatically; Terry replies "keep N" to save one. Expired after WATCH_DAYS.
 WATCH = Path(os.environ.get("JARVIS_WATCH", HOME / ".local/share/jarvis/watch"))
 # What each job tells the model lives in the brain as plain files Terry can read and edit:

@@ -14,11 +14,11 @@ fi
 
 run 'mkdir -p ~/bin/jarvis-jobs ~/.config/systemd/user ~/.config/jarvis'
 if [[ -n "${remote:-}" ]]; then
-  scp -q "$HERE"/*.py "$HERE"/*.sh "$HERE"/*.toml jarvis-server:bin/jarvis-jobs/
+  scp -q "$HERE"/*.py "$HERE"/*.sh jarvis-server:bin/jarvis-jobs/
   scp -q "$HERE"/systemd/* jarvis-server:.config/systemd/user/
   run 'test -f ~/.config/jarvis/jobs.env' || scp -q "$HERE/jobs.env.example" jarvis-server:.config/jarvis/jobs.env
 else
-  cp "$HERE"/*.py "$HERE"/*.sh "$HERE"/*.toml ~/bin/jarvis-jobs/
+  cp "$HERE"/*.py "$HERE"/*.sh ~/bin/jarvis-jobs/
   cp "$HERE"/systemd/* ~/.config/systemd/user/
   test -f ~/.config/jarvis/jobs.env || cp "$HERE/jobs.env.example" ~/.config/jarvis/jobs.env
 fi

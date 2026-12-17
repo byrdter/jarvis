@@ -64,8 +64,8 @@ def checks() -> list[tuple[str, bool, str]]:
 
     out.append(("Telegram token present", (TG_DIR / ".env").exists(), ""))
 
-    # The jobs' prompts live in the brain (workspaces/daily-brain); a missing one stops that job.
-    need = ["02-curate/prompt.md", "02-curate/late-transcripts.md", "02-curate/library-documents.md",
+    # The jobs' prompts and the source list live in the brain (workspaces/daily-brain); a missing one stops that job.
+    need = ["01-collect/sources.toml", "02-curate/prompt.md", "02-curate/late-transcripts.md", "02-curate/library-documents.md",
             "04-brief/prompt.md", "05-heartbeat/prompt.md", "05-heartbeat/mail-check.md",
             "06-reflect/prompt.md", "07-audit/prompt.md"]
     missing = [f for f in need if not (STAGES / f).is_file()]
