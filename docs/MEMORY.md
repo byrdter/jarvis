@@ -26,8 +26,8 @@ message and adds the best matches.
   `notebooks/claude/`. The Dropbox folder stays as a frozen snapshot with a `MOVED.md` note.
 - **The hourly copy** of that notebook into `raw/claude-memory/`: no longer needed. `raw/claude-memory` is now a
   link to `notebooks/claude` so old references still work.
-- **`bd remember`**: its 105 notes were exported to `notebooks/build-notes.md`. The beads database keeps them
-  (and `bd prime` still prints them), but new notes go in the brain. `bd` is still the issue tracker.
+- **`bd remember`**: its 105 notes were exported to `notebooks/build-notes.md`, then cleared from the beads
+  database (2026-12-17). `.beads/PRIME.md` makes `bd prime` point at the brain. `bd` is still the issue tracker.
 - **The smart-recall hook** (asked claude-mem, which isn't installed, so it failed on every prompt): replaced by
   `brain-recall.py`, which asks the brain.
 
