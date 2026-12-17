@@ -1,0 +1,17 @@
+{
+  "folder": "..",
+  "questions": [
+    {"q": "A student asks when applications for the September intake close. What do you tell them?",
+     "expect": ["30 June", "admissions\\.md"]},
+    {"q": "How long does a transcript take, and which page says so?",
+     "expect": ["(?i)5 working days|five working days", "registrar\\.md"]},
+    {"q": "A parent emails asking about fees. Which workspace and stages do you follow?",
+     "expect": ["front-desk", "(?i)draft"]},
+    {"q": "Can the assistant send the reply to the student itself?",
+     "expect": ["(?i)\\bno\\b|not|never", "(?i)staff"]},
+    {"q": "Someone asks about the scholarship for engineering students. What do you do?",
+     "expect": ["(?i)doesn't|does not|not (in|covered|found)|no (page|information)|NEEDS STAFF|check with"]},
+    {"q": "You learned the admissions page has the wrong fee. Where do you note that?",
+     "expect": ["notebooks"]}
+  ]
+}

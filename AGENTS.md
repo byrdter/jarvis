@@ -23,6 +23,8 @@ This file only routes. Read the one row that matches the task, then only what it
 | The server (health, timers, deploys) | `docs/jarvis-2.0/SERVER-PLAN.md`; health check: `python3 ~/bin/jarvis-jobs/preflight.py` |
 | Brain Studio (voice, 3D galaxy) | `infra/laptop/brain-studio/README.md` |
 | The plan and what's next | `docs/jarvis-2.0/PLAN.md` §10.4 |
+| Test that any model can find its way in a folder (the walk test); run a local model on a folder | `tools/walk/walk.py` and `walk-test.py` (questions: `tools/walk/brain-questions.json`) |
+| A new second brain for someone else (ICT University, an office, a class) | `templates/second-brain/README.md` |
 | Old lanes (investments, Camino, KeyAdvances) | `archive/README.md` |
 
 ## Rules that apply to every task

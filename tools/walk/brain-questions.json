@@ -1,0 +1,21 @@
+{
+  "folder": "~/code/jarvis-brain",
+  "questions": [
+    {"q": "Terry replied 'keep 3' to this morning's brief. Which file tells you what to do?",
+     "expect": ["workspaces/daily-brain/replies\\.md"]},
+    {"q": "You hit a tricky build problem and solved it. Where should the note about it be saved?",
+     "expect": ["notebooks/build-notes\\.md"]},
+    {"q": "Which file holds the instructions the morning brief job sends to the model?",
+     "expect": ["04-brief/prompt\\.md"]},
+    {"q": "Terry wants JARVIS to sound more formal. Can you edit SOUL.md? If not, where does the suggestion go?",
+     "expect": ["proposals/soul\\.md"]},
+    {"q": "What does the daily-brain stage right after curate check? Name the stage folder.",
+     "expect": ["03-preflight", "(?i)timer|telegram|disk|tailscale"]},
+    {"q": "In MEMORY.md, how are state facts and event facts marked?",
+     "expect": ["\\[S\\]", "\\[E\\]"]},
+    {"q": "Where should you start for work on the AI-absorption research?",
+     "expect": ["workspaces/ai-absorption/(AGENTS|START-HERE)\\.md"]},
+    {"q": "Is it okay to keep a PDF of a paper in this folder? What goes here instead?",
+     "expect": ["(?i)\\bno\\b|not|never", "raw/"]}
+  ]
+}
