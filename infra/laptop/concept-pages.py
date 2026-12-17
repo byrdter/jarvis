@@ -130,6 +130,8 @@ def verify(body, given):
         for i, b in enumerate(blocks):
             if b.startswith("#") or (sec == "What the evidence says" and i == 0):
                 continue   # subheadings, and the opening sentence on how much evidence there is
+            if re.search(r"among the cards given|\bno card\b|none of the cards|the cards? (given )?(reports?|offers?|says?) no", b, re.I):
+                continue   # a statement about the evidence set itself (the prompt allows these uncited)
             if not CITE.search(b):
                 uncited.append(b[:90])
     missing = [h for h in ("In plain words", "Where it came from", "What the evidence says", "Where it stops",
@@ -184,7 +186,7 @@ def build_one(nid, nodes, cards, cov, model):
     src = ["", "## Sources", "", "| Card | Paper | Design | Confidence | Paid use |", "|---|---|---|---|---|"]
     for x in cited:
         m = cards[x][0]; p = m.get("paper", {})
-        src.append(f"| [{x}]({REL_CARDS}/{x}.md) | {p.get('title', '')[:90]} ({p.get('year')}) | "
+        src.append(f"| [{x}]({REL_CARDS}/{x}.md) | {p.get('title', '')} ({p.get('year')}) | "
                    f"{m.get('design')} | {m.get('confidence')} | {'yes' if m.get('commercial_eligible') else 'no'} |")
     open(page_path(nid, nodes), "w").write(head + body + "\n" + "\n".join(src) + "\n")
     flag = "" if not (unknown or uncited or missing) else f"  PROBLEMS: unknown {unknown}, uncited {len(uncited)}, missing {missing}"
@@ -265,7 +267,7 @@ def revise_one(nid, nodes, model):
     src = ["", "## Sources", "", "| Card | Paper | Design | Confidence | Paid use |", "|---|---|---|---|---|"]
     for x in cited:
         m = cards[x]; p = m.get("paper", {})
-        src.append(f"| [{x}]({REL_CARDS}/{x}.md) | {p.get('title', '')[:90]} ({p.get('year')}) | "
+        src.append(f"| [{x}]({REL_CARDS}/{x}.md) | {p.get('title', '')} ({p.get('year')}) | "
                    f"{m.get('design')} | {m.get('confidence')} | {'yes' if m.get('commercial_eligible') else 'no'} |")
     open(page, "w").write(head + new + "\n" + "\n".join(src) + "\n")
     json.dump(dict(out, construct=nid, date=meta["revised"]["date"], flags=v["problems"]),
