@@ -1,4 +1,4 @@
-# The Harness Layer
+# `The Harness Layer
 
 **A step-by-step explanation of what an agent harness actually does, and what DeepSeek changed when it open-sourced its own on 13 August 2026.**
 

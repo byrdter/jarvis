@@ -386,7 +386,7 @@ around. The adapter (§5.1) tracks both and pauses factory laps when your intera
 | 1. Private `jarvis-brain` repo, built fresh on Cole's template (§11 layout) | travel | 1–2 h |
 | 2. Remote Control + Telegram Channels on the laptop | travel | 1 h |
 | 3. Personality interview → `SOUL.md`, `USER.md` | travel | 1 h |
-| 4. Brain adapter + usage tracking (Claude / Codex / Ollama) (**usage tracking kept, on hold 2026-12-18**; adapter not planned) | travel | 3 h |
+| 4. Brain adapter + usage tracking (Claude / Codex / Ollama) (**usage tracking kept, on hold 2026-12-18**; the light version needs no adapter) | travel | 3 h |
 | 5. VPS (Hetzner) + Tailscale + always-on JARVIS + Telegram ✅ **done 2026-11-15** (see SERVER-PLAN.md) | travel | 3 h |
 | 6. Archive the dropped lanes (archive branch/folder, nothing deleted) ✅ **done 2026-11-15** (`archive/README.md`) | travel | 1–2 h |
 | 7. Dark factory on the VPS; first real app through it, with a lab log (**parked 2026-12-18**; likely first job: ICTU front desk) | travel | 4–6 h |
