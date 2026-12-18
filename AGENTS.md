@@ -12,7 +12,7 @@ This file only routes. Read the one row that matches the task, then only what it
 
 | The task | Read |
 |---|---|
-| Any Byrddynasty / faceless / HyperFrames video work | `.agents/skills/jarvis-video-production/CHANNEL-RULES.md`, then that skill's `SKILL.md` |
+| Any Byrddynasty / faceless / HyperFrames video work | `.agents/skills/jarvis-video-production/AGENTS.md` (that folder's map), then its `CHANNEL-RULES.md` |
 | Terry's own on-camera videos | `~/code/jarvis-brain/workspaces/video/AGENTS.md` |
 | Terry replies to the brief: "keep N", "drop that", "more like this", "fix the audit" | `~/code/jarvis-brain/workspaces/daily-brain/replies.md` |
 | A scheduled job (collect, curate, brief, heartbeat, reflect, audit) | `~/code/jarvis-brain/workspaces/daily-brain/START-HERE.md` |
