@@ -5,7 +5,7 @@ description: Use when planning, producing, revising, QAing, or packaging Jarvis,
 
 # Jarvis Video Production
 
-> **Read [CHANNEL-RULES.md](CHANNEL-RULES.md) first.** It holds the channel's standing rules (faceless,
+> **The folder's map is [AGENTS.md](AGENTS.md)** (task → file). **Read [CHANNEL-RULES.md](CHANNEL-RULES.md) first.** It holds the channel's standing rules (faceless,
 > HyperFrames floor, CLI pin, retention standard) that used to sit in the engine's CLAUDE.md.
 
 This is the canonical production operator for Jarvis video work across channels. It packages one

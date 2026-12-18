@@ -1,0 +1,21 @@
+{
+  "folder": "../../.agents/skills/jarvis-video-production",
+  "questions": [
+    {"q": "Which version of the HyperFrames CLI is pinned for Byrddynasty renders, and which file is the one source of truth for it?",
+     "expect": ["CHANNEL-RULES\\.md", "0\\.9\\.64"]},
+    {"q": "A scene is built. Which check must it pass for determinism before Terry sees it? Name the tool.",
+     "expect": ["scene-validator\\.py"]},
+    {"q": "Which tool checks a scene's motion density and moving background bed before Terry sees it?",
+     "expect": ["motion-scan\\.py"]},
+    {"q": "Which tool assembles the final master for a faceless citation-card video?",
+     "expect": ["assemble-master-concat\\.py"]},
+    {"q": "A beat in the script names a living public figure. Which checklist do you run first?",
+     "expect": ["CELEBRITY-USE-CHECKLIST\\.md"]},
+    {"q": "The narration draft is written but not recorded. Which tool measures its story structure?",
+     "expect": ["narrative-measure\\.py"]},
+    {"q": "A quote's source website blocks screenshot capture. Which tool makes the citation card instead?",
+     "expect": ["make-pullquote-card\\.py"]},
+    {"q": "Terry wants to make one of his own on-camera videos, not a Byrddynasty one. Where should you go?",
+     "expect": ["workspaces/video"]}
+  ]
+}
