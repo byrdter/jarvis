@@ -394,7 +394,7 @@ around. The adapter (§5.1) tracks both and pauses factory laps when your intera
 | 9. JARVIS face v1 (galaxy + orb + fly-to-source) ✅ **v1 done 2026-11-21**: galaxy + two-way browser voice + fly-to-source (`infra/laptop/brain-studio/`); "remember that…" and the orb (engine colors, Claude ↔ local by voice) added the same night; specialist moons still to come | travel | 4 h |
 | 10. Memory migration script (Dropbox → brain repo) | after 1–5 | 3–4 h |
 | 11. Home mini: Ollama 27B + Whisper + TTS + embeddings; `private` tier | **home** | 3–4 h |
-| 12. Failover drill: home off → phone → VPS, same memory (**kept 2026-12-18**, still to do) | home | 1 h |
+| 12. Failover drill: home off → phone → VPS, same memory (✅ **passed 2026-12-18**: mini not in the server path; phone → Telegram → server answered from shared memory; a phone "remember that" reached the laptop) | home | 1 h |
 
 ## Sources
 - Anthropic, "Use the Claude Agent SDK with your Claude plan": https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan
