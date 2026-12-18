@@ -61,7 +61,7 @@ Override with `BRAIN_STUDIO_ENGINE`, `BRAIN_STUDIO_LOCAL_MODEL` (e.g. `qwen3.8:2
   clock. "Stop", "wait" or "quiet" cut JARVIS off instantly. While JARVIS speaks, everything else it
   hears is ignored, so it doesn't answer itself.
 - **Remember:** "remember that…", "note to self…", "don't let me forget…", "log this…" or "make a
-  note…" saves the rest as a new note in `jarvis-brain/captures/` (a new star is born next to its
+  note…" saves the rest as a new note in `jarvis-brain/notebooks/captures/` (a new star is born next to its
   closest notes, pulses, and the camera flies to it) and adds one line to today's `daily/` log, which
   the nightly reflection promotes into MEMORY.md / USER.md. It's searchable in the very next question,
   and `brain-sync.sh` pushes it so Telegram and the server know it within a minute. The same fact twice

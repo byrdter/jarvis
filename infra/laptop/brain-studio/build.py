@@ -36,7 +36,7 @@ GROUPS = [
     ("models",   "Models",          "#a78bfa", ["wiki/models/"]),
     ("apps",     "Apps",            "#34d399", ["wiki/apps/"]),
     ("wiki",     "Wiki",            "#e7e5e4", ["wiki/"]),
-    ("captures", "Captures",        "#fde68a", ["captures/"]),
+    ("captures", "Captures",        "#fde68a", ["notebooks/captures/"]),
     ("lab",      "Lab",             "#2dd4bf", ["lab/", "evals/"]),
     ("journal",  "Daily journal",   "#94a3b8", ["daily/"]),
     ("memory",   "Session memory",  "#818cf8", ["notebooks/", "raw/jarvis-private-context/"]),

@@ -401,3 +401,7 @@ raw/wsm/
 .agents/skills/jarvis-video-production/tools/ratchet/classified-*.csv
 .beads.gate.lock
 tmp/
+
+# Old skills/ folder: archived to archive/engine-leftovers/skills/ (2026-12-18). What remains on disk is
+# local, untracked leftovers (configs, test digests); keep it out of this public repo.
+/skills/

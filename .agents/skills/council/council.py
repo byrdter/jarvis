@@ -33,22 +33,8 @@ GEMINI_MODEL = os.environ.get("COUNCIL_GEMINI_MODEL", "")  # empty = Gemini CLI 
 OUT_ROOT = Path.home() / ".local/share/jarvis/council"
 MAX_CONTEXT_CHARS = 200_000
 
-FRAME = """You are one member of a small panel giving an INDEPENDENT opinion. Other reviewers answer
-the same question separately; you will not see their answers and they will not see yours.
-Think for yourself. Do not hedge toward what you guess others will say.
-
-Answer in this shape, plain Markdown, under about 500 words unless the question needs more:
-1. **Answer**: your position in one or two sentences.
-2. **Confidence**: high / medium / low, and why.
-3. **Reasons**: the few that actually carry the answer.
-4. **Where I could be wrong**: what would change your mind.
-5. **What others might miss**: anything a careful reviewer would likely overlook.
-
-Write in American English.
-
---- QUESTION ---
-{question}
-"""
+# The words each panel member gets; {question} is filled in. Edit frame.md, not this file.
+FRAME = (Path(__file__).resolve().parent / "frame.md").read_text().removesuffix("\n")
 
 GEMINI_DEAD_SIGNS = (
     "no longer supported",

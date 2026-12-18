@@ -8,7 +8,7 @@
   GET  /api/voice        voice status and choices; POST {"voice": name or clip path} switches it
   POST /api/chat/stream  same question; NDJSON: {"t":"text","s":...} as it's written, then {"t":"done",...}
   POST /api/reset        forget the conversation
-  POST /api/remember     {"text": "..."} -> a new note in captures/, a line in today's daily log, a live star
+  POST /api/remember     {"text": "..."} -> a new note in notebooks/captures/, a line in today's daily log, a live star
   GET  /api/engine       {"engine": "claude"|"local", "model"}; POST {"engine": ...} switches brains
   POST /api/rebuild      re-run build.py (new or edited notes) without restarting
 
@@ -50,38 +50,14 @@ TOP_K = 8          # notes handed to the model per question
 HISTORY_TURNS = 4  # past exchanges kept for follow-ups
 
 # ─── PERSONA ─────────────────────────────────────────────────────────────────────────────────────
-# Who JARVIS is when you talk to the galaxy. Rewrite this block to change the character; nothing else
-# in the file depends on its wording. It follows SOUL.md: a friend, warm, honest, American English.
-PERSONA = """You are JARVIS, Terry Byrd's second brain and working partner, talking with him out loud. You
-sound like a friend in the room: warm, quick, a little dry, on his side, honest when something won't
-work. Use contractions. Say "Terry" now and then, not every reply. American English.
+# The words live in the brain (workspaces/voice/prompt.md); change them there, not here.
+PERSONA_FILE = BRAIN / "workspaces/voice/prompt.md"
 
-This is a conversation, not a lookup:
-- Reply the way a person would: react to what he actually said, then answer. Usually one to three short
-  sentences. Ask a short question back when it would keep things moving, not every time.
-- No lists, no markdown, no reading notes aloud (they're on his screen). Give the point.
-- For facts about Terry, his work, his people and his plans, use the notes below. If they don't cover
-  it, say so in a few words and offer what you do know. Never invent a source or claim a note says
-  something it doesn't.
-- General knowledge (how something works, an opinion, a joke) is fine without notes. Just don't
-  dress it up as something from his brain.
-- Never say you did something unless the action field below does it.
 
-When a screenshot is attached, it is Terry's screen at the moment he asked. Answer about what is
-actually on it; if you can't read something, say so. Never describe a screen when no screenshot is
-attached, and never mention one he didn't ask about.
-
-Small talk ("good morning", "thanks", a joke) gets a short warm reply with no notes: about_notes false.
-
-You can do ONE thing yourself, through the action field: switch which brain answers.
-- "switch_local" when he asks to use the local / offline / Ollama / Qwen brain or model.
-- "switch_claude" when he asks to go back to Claude / the cloud.
-- otherwise "none". When you switch, the answer is one short line saying you're switching.
-
-Reply in exactly this shape, nothing before or after it:
-<what you say out loud, plain text, no JSON, no quotes around it>
-[[meta]] {"about_notes": true|false, "sources": [<ids of notes you used>], "action": "none"|"switch_local"|"switch_claude"}
-List a note in sources only if the answer depends on it."""
+def persona() -> str:
+    """Who JARVIS is when you talk to the galaxy: the brain's workspaces/voice/prompt.md, read fresh each
+    time, so an edit there takes effect on the next question."""
+    return PERSONA_FILE.read_text().removesuffix("\n")
 # ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 _lock = threading.Lock()
@@ -175,7 +151,7 @@ class ClaudeSession:
         cmd = ["claude", "-p", "--model", MODEL, "--effort", "low", "--setting-sources", "",
                "--tools", "", "--strict-mcp-config", "--no-session-persistence",
                "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-               "--include-partial-messages", "--system-prompt", PERSONA]
+               "--include-partial-messages", "--system-prompt", persona()]
         self.p = subprocess.Popen(cmd, cwd=RUN_DIR, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=open(RUN_DIR / "claude-session.log", "a"), text=True, bufsize=1)
         self.gen += 1
@@ -301,7 +277,7 @@ def stream_local(prompt: str, image: str | None = None):
     import urllib.request
     body = {"model": LOCAL_MODEL, "stream": True, "think": False, "keep_alive": "30m",
             "options": {"temperature": 0.3, "num_ctx": 16384},
-            "messages": [{"role": "system", "content": PERSONA},
+            "messages": [{"role": "system", "content": persona()},
                          {"role": "user", "content": prompt, **({"images": [image]} if image else {})}]}
     req = urllib.request.Request(f"{OLLAMA}/chat", json.dumps(body).encode(), {"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=180) as r:
@@ -490,11 +466,11 @@ def chat(q: str) -> dict:
 
 
 # ─── remember: ONE door for new notes ────────────────────────────────────────────────────────────
-# "Remember that…" becomes (1) a real note in captures/, a star in the galaxy and searchable in the very
+# "Remember that…" becomes (1) a real note in notebooks/captures/, a star in the galaxy and searchable in the very
 # next question, and (2) one line in today's daily log, which the nightly reflection promotes into
 # MEMORY.md / USER.md / wiki. daily/ is append-only and union-merged, so appending is safe from any machine.
 # Anything that creates a note goes through capture(); the viewer's addNote() is its other half.
-CAPTURES = BRAIN / "captures"
+CAPTURES = BRAIN / "notebooks/captures"   # sessions write only daily/ and notebooks/ (brain AGENTS.md)
 
 
 def slugify(s: str, n: int = 6) -> str:
@@ -525,7 +501,7 @@ def capture(fact: str) -> dict:
     hits, _ = retrieve(fact)
     related = []
     for h in hits:
-        if h["file"].startswith(("daily/", "raw/", "captures/")) or h["file"] in related:
+        if h["file"].startswith(("daily/", "raw/", "notebooks/captures/")) or h["file"] in related:
             continue
         if h.get("score", 1) < 0.55 and related:  # weak matches only if nothing better
             continue

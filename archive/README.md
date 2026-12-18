@@ -15,6 +15,7 @@ archived, not eliminated, and can be restored by moving a folder back.
 | `keyadvances/` | KeyAdvances channel: two video projects (6G breakthrough, digital price tags) and four strategy reports | repo root, `reports/` |
 | `cartoon-starter/` | Cartoon starter asset pack and its test renders | `asset-library/`, `renders/` |
 | `ai-futures-collector/` | Code for the old daily AI Futures collector and digest (Five Lenses sources, sweep, digest email, launchd). Copied from Dropbox, its only home until now | `agent-sdk/` in Dropbox (never in git) |
+| `engine-leftovers/` | Archived 2026-12-18 so the engine's top level holds only what's in use: the early `skills/` (wiki tools, YouTube monitor, news aggregator, invoices; their local configs stay untracked in `skills/`), the `ecosystem/` orchestration framework, `scripts/`, `tests/`, `CONTRIBUTING.md`, and three old guides (`PHASES-ARCHIVE.md`, `WORKTREE-GUIDE.md`, `YOUTUBE-SCRAPERS-REFERENCE.md`) | repo root |
 | `phase-docs/` | Completion and setup notes from Phases 1–3 (memory, three-brain, multi-Claude, Agent SDK, cleanup plan) | repo root |
 
 Not in this repo: Ordinary Economics, macro curriculum, athlete-investor and hallucinations series. Those

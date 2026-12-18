@@ -68,10 +68,12 @@ with a regular Claude subscription.
 | [`infra/server/`](infra/server/) | The always-on server: hardening script, the Telegram chat service, and the scheduled jobs (brain sync, heartbeat, brief, preflight, watchdog) with an installer |
 | [`docs/jarvis-2.0/`](docs/jarvis-2.0/) | The current plan ([`PLAN.md`](docs/jarvis-2.0/PLAN.md)) and the server plan ([`SERVER-PLAN.md`](docs/jarvis-2.0/SERVER-PLAN.md)) |
 | [`.agents/skills/`](.agents/skills/) | Video production: the `jarvis-video-production` pipeline, website-to-video, Excalidraw diagrams |
-| [`skills/`](skills/) | Smaller skills: wiki (setup, ingest, query, lint, status), YouTube monitor, news aggregator, web browsing, invoices, image generation |
-| [`cli-tools/`](cli-tools/) | Helper tools: skill scaffolding and title/citation card makers for video |
-| [`ecosystem/`](ecosystem/) | The earlier orchestration framework (registry, memory backends, security gates), kept for reference |
-| [`archive/`](archive/README.md) | Lanes I've stepped away from, including the original investment skills. Nothing deleted |
+| [`cli-tools/`](cli-tools/) | Title, citation and logo card makers the video pipeline uses |
+| [`tools/walk/`](tools/walk/README.md) | The walk test: can any model (even a free local one) find its way in a folder by following `AGENTS.md`? |
+| [`templates/second-brain/`](templates/second-brain/README.md) | A clean, empty copy of this layout for anyone to start their own second brain |
+| [`lab/`](lab/) | Experiments (a simulated store with an AI reorder advisor) |
+| [`_channel-ai/`](_channel-ai/) | Research notes for the AI channel |
+| [`archive/`](archive/README.md) | Lanes and old code I've stepped away from: investment skills, the early skills and orchestration framework, old guides. Nothing deleted |
 
 ## Where it's headed
 

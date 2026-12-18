@@ -376,6 +376,11 @@ around. The adapter (§5.1) tracks both and pauses factory laps when your intera
   His finished app is members-only. We build our own.
 
 ### 10.4 Revised build order (replaces §8 where they differ)
+
+> **2026-12-18:** the live plan is now "What's next" in `~/code/jarvis-brain/HOW-JARVIS-WORKS.md` (the folder
+> restructure, steps 1–6, done 2026-12-16 to 18). This table is kept as the record; its open rows (4, 7, 8, 12)
+> are listed there for Terry to keep or drop. Rows 1–3 and 10 are done (the brain repo, Telegram, `SOUL.md`
+> and `USER.md`, memory in the brain); row 11 is partly done (the Mac mini serves qwen3.8:27b and embeddings).
 | Step | Where | Est. |
 |---|---|---|
 | 1. Private `jarvis-brain` repo, built fresh on Cole's template (§11 layout) | travel | 1–2 h |

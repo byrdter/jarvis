@@ -55,9 +55,9 @@ When you see those placeholders in any SKILL.md or doc, substitute mentally befo
 │   ├── rules/                   # Auto-loaded rules (session continuity)
 │   └── hooks/                   # load-brain.sh, memory_flush.py, guard.py
 ├── .agents/skills/              # Canonical skills (jarvis-video-production, ...)
-├── agent-sdk/                   # Agent SDK code
-├── skills/                      # Educational example skills
-├── cli-tools/                   # Custom tools
+├── cli-tools/                   # Card makers the video pipeline uses
+├── tools/walk/                  # The walk test: any model, any folder
+├── templates/second-brain/      # A clean copy of the layout for others
 ├── infra/laptop/                # brain-ask.py, brain-studio/, hourly.sh, launchd plists
 ├── infra/server/                # Always-on Hetzner server: services, timers, jobs/ (+ preflight.py)
 ├── docs/jarvis-2.0/             # PLAN.md, SERVER-PLAN.md
@@ -100,7 +100,7 @@ When you see those placeholders in any SKILL.md or doc, substitute mentally befo
 
 ## Development Phases
 
-Phases 0–3B are complete. Full details in [`PHASES-ARCHIVE.md`](PHASES-ARCHIVE.md).
+Phases 0–3B are complete. Full details in [`archive/engine-leftovers/PHASES-ARCHIVE.md`](../archive/engine-leftovers/PHASES-ARCHIVE.md).
 
 | Phase | Shipped | One-liner |
 |---|---|---|

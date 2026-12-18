@@ -57,3 +57,8 @@ still in `council.py`, off by default, only in case that changes.
 A decision with real trade-offs, a plan before building, a script or claim that needs fact-checking,
 code review from a different model family, a title or hook comparison. Not worth it for lookups or
 anything one tool call settles.
+
+## Where the words live
+
+The text each panel member receives is `frame.md` in this folder (`{question}` is filled in). Edit it there;
+`council.py` only reads it.
