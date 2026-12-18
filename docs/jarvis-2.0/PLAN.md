@@ -389,7 +389,7 @@ around. The adapter (§5.1) tracks both and pauses factory laps when your intera
 | 4. Brain adapter + usage tracking (Claude / Codex / Ollama) | travel | 3 h |
 | 5. VPS (Hetzner) + Tailscale + always-on JARVIS + Telegram ✅ **done 2026-11-15** (see SERVER-PLAN.md) | travel | 3 h |
 | 6. Archive the dropped lanes (archive branch/folder, nothing deleted) ✅ **done 2026-11-15** (`archive/README.md`) | travel | 1–2 h |
-| 7. Dark factory on the VPS; first real app through it, with a lab log | travel | 4–6 h |
+| 7. Dark factory on the VPS; first real app through it, with a lab log (**parked 2026-12-18**; likely first job: ICTU front desk) | travel | 4–6 h |
 | 8. ~~Hermes + OpenClaw installed as specialists; smoke-test each call path~~ **dropped 2026-12-18** (Terry) | travel | 3 h |
 | 9. JARVIS face v1 (galaxy + orb + fly-to-source) ✅ **v1 done 2026-11-21**: galaxy + two-way browser voice + fly-to-source (`infra/laptop/brain-studio/`); "remember that…" and the orb (engine colors, Claude ↔ local by voice) added the same night; specialist moons still to come | travel | 4 h |
 | 10. Memory migration script (Dropbox → brain repo) | after 1–5 | 3–4 h |
