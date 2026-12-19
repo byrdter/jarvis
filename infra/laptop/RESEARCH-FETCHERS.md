@@ -20,6 +20,8 @@ try to get around one. EBSCO names some journals differently (e.g. "Information 
 AM Annals, HBR and Management Science (the last two queued for AI papers only). SMJ, JMS, JMIS, JAIS, EJIS,
 Research Policy, SMR and CMR only link out to publisher sites; JSIS and MISQE aren't there.
 
+**Picking papers by MISQ section (2026-12-19):** EBSCO doesn't record MISQ's sections. `misq-sections.py 2000 2026` reads each issue page on misq.umn.edu (through the EBSCO window, 15-30 s apart) and writes every article's section to `jarvis-brain/raw/research/journals/MISQ/sections.jsonl`. A queue entry can then take `"only"`, a JSON list of `volume/issue/firstpage` keys, and `"dest"`, a subfolder that gets the PDFs flat. That is how `MISQ/TheoryPapers/` (`~/.config/jarvis/misq-theory.json`, 47 Theory and Review papers) is filled. EBSCO has MISQ only from 2010 on, so the 13 papers before 2010 are listed in that folder's README to get by hand. One page key differs between the site and EBSCO (35/4: 989 on the site, 980 in EBSCO).
+
 **Publisher journals (2026-12-14):** `infra/laptop/publisher-fetch.py` gets journals straight from the publisher in
 the same window: Wiley (SMJ, JMS, ISJ, SEJ, JPIM) and Taylor & Francis (JMIS, EJIS). The library's OpenAthens
 sign-in carries over, so there's no second sign-in. Crossref lists the articles; the publisher serves only each article

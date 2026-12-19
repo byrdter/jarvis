@@ -159,8 +159,12 @@ class Blocked(Exception):
     pass
 
 
-def fetch_journal(pg, journal, code, years, db="buh", types="", max_per_day=150, delay="12-30", dry_run=False, extra=""):
-    """Returns "done" or "cap"; raises Blocked if EBSCO stops serving PDFs."""
+def fetch_journal(pg, journal, code, years, db="buh", types="", max_per_day=150, delay="12-30", dry_run=False, extra="",
+                  only="", dest=""):
+    """Returns "done" or "cap"; raises Blocked if EBSCO stops serving PDFs.
+    only: a JSON file listing "volume/issue/firstpage" keys; fetch just those articles (e.g. MISQ's theory papers).
+    dest: put the PDFs flat in <CODE>/<dest>/ as year_vol-issue_page_title.pdf instead of <CODE>/<year>/."""
+    keys = set(json.loads(Path(only).expanduser().read_text())) if only else None
     y0, _, y1 = years.partition("-")
     y0, y1 = int(y0), int(y1 or y0)
     out = PDFROOT / code
@@ -170,7 +174,8 @@ def fetch_journal(pg, journal, code, years, db="buh", types="", max_per_day=150,
     lo, hi = (float(x) for x in delay.split("-"))
     for year in range(y0, y1 + 1):
         items = year_items(pg, journal, db, year, extra)
-        todo = [it for it in items if it["id"] not in have and (not types or set(it.get("docTypes") or []) & set(types.split(",")))]
+        todo = [it for it in items if it["id"] not in have and (not types or set(it.get("docTypes") or []) & set(types.split(",")))
+                and (keys is None or f"{it.get('volume')}/{it.get('issue')}/{it.get('pageStart')}" in keys)]
         log(f"{code} {year}: {len(items)} items, {len(todo)} to fetch")
         for it in todo:
             if not dry_run and ledger_count() >= max_per_day:
@@ -193,7 +198,8 @@ def fetch_journal(pg, journal, code, years, db="buh", types="", max_per_day=150,
                 body = r.body()
                 if r.status != 200 or body[:5] != b"%PDF-":
                     raise Blocked(f"EBSCO sent {r.status} {r.headers.get('content-type')} instead of a PDF")
-                f = out / str(year) / f"{rec['volume']}-{rec['issue']}_{it.get('pageStart') or 'x'}_{slug(rec['title'])}.pdf"
+                f = (out / dest / f"{year}_{rec['volume']}-{rec['issue']}_{it.get('pageStart') or 'x'}_{slug(rec['title'])}.pdf" if dest
+                     else out / str(year) / f"{rec['volume']}-{rec['issue']}_{it.get('pageStart') or 'x'}_{slug(rec['title'])}.pdf")
                 f.parent.mkdir(exist_ok=True)
                 f.write_bytes(body)
                 rec.update(status="ok", file=str(f.relative_to(PDFROOT)))
@@ -261,7 +267,8 @@ def cmd_run_queue(a):
         try:
             for q in queue:
                 if fetch_journal(pg, q["journal"], q["code"], q.get("years", "2018-2026"), q.get("db", "buh"),
-                                 q.get("types", ""), a.max_per_day, extra=q.get("and", "")) == "cap":
+                                 q.get("types", ""), a.max_per_day, extra=q.get("and", ""),
+                                 only=q.get("only", ""), dest=q.get("dest", "")) == "cap":
                     break
         except Blocked as e:
             notify_once(f"Library downloads stopped: {e}. Probably signed out or a challenge page; check the EBSCO window.")
