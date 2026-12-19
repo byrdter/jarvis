@@ -19,6 +19,7 @@
     VISUAL: {left:80,  top:130, width:1760, height:780}
   };
   var T = 0.5;                                    // layout move time
+  var CARD = 2.05;                                // the chapter card covers the frame until here: nothing appears under it
 
   function el(tag, cls, parent, text){
     var e = document.createElement(tag); if (cls) e.className = cls;
@@ -36,13 +37,14 @@
     tl.set('#cam', BOX[first], 0);
     var lab = document.getElementById('cam-label');
     function labelAt(b){ return {left: b.left + 4, top: b.top + b.height + 16}; }
-    tl.set('#cam-label', Object.assign({opacity: first === 'CORNER' ? 1 : 0}, labelAt(BOX.CORNER)), 0);
+    tl.set('#cam-label', Object.assign({opacity:0}, labelAt(BOX.CORNER)), 0);
+    if (first === 'CORNER') tl.to('#cam-label', {opacity:1, duration:.25}, CARD);
     var prev = first;
     F.cues.forEach(function(c){
       if (c.layout === prev) return;
       var t = Math.max(0, c.start - 0.1);
       tl.to('#cam', Object.assign({duration:T, ease:'power2.inOut'}, BOX[c.layout]), t);
-      tl.to('#cam-label', {opacity: c.layout === 'CORNER' ? 1 : 0, duration:.25}, t + (c.layout === 'CORNER' ? T : 0));
+      tl.to('#cam-label', {opacity: c.layout === 'CORNER' ? 1 : 0, duration:.25}, Math.max(CARD, t + (c.layout === 'CORNER' ? T : 0)));
       prev = c.layout;
     });
 
@@ -56,7 +58,7 @@
     F.cues.forEach(function(c){
       var on = c.layout !== 'CAM';
       if (on === railOn) return;
-      tl.to('#rail', {opacity: on ? 1 : 0, duration:.3}, Math.max(0, c.start));
+      tl.to('#rail', {opacity: on ? 1 : 0, duration:.3}, Math.max(CARD, c.start));
       railOn = on;
     });
 
@@ -67,10 +69,11 @@
       var a = AREA[c.layout];
       s.style.left = a.left + 'px'; s.style.top = a.top + 'px';
       s.style.width = a.width + 'px'; s.style.height = a.height + 'px';
-      tl.fromTo(s, {opacity:0, y:18}, {opacity:1, y:0, duration:.35, ease:'power2.out'}, c.start + 0.15);
-      tl.to(s, {opacity:0, duration:.25}, Math.max(c.start + 0.6, c.end - 0.25));
+      var s0 = Math.max(c.start, CARD - 0.15);      // a chapter's first cue waits for the chapter card to leave
+      tl.fromTo(s, {opacity:0, y:18}, {opacity:1, y:0, duration:.35, ease:'power2.out'}, s0 + 0.15);
+      tl.to(s, {opacity:0, duration:.25}, Math.max(s0 + 0.6, c.end - 0.25));
       var fn = window['cue_' + c.id.replace(/\./g, '_')];
-      if (fn) fn(tl, c.start, c.end, s);
+      if (fn) fn(tl, s0, c.end, s);
     });
 
     // ---- chapter card: wipes in over the first moments of the chapter

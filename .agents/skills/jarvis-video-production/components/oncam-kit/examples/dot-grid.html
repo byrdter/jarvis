@@ -1,0 +1,15 @@
+<!-- demo: {"layout":"CORNER","title":"Dot grid","say":"Forty four cards went to the second model. It agreed with twenty one. It raised minor issues on twenty two. It disagreed on one. And two of the flags said a number was wrong."} -->
+<script>
+window.cue_1 = function(tl, t0, t1, slot){
+  Kit.dotGrid(tl, t0, t1, slot, {
+    title: '44 cards, checked by a second model', count: 44, cols: 11, unit: '■ = 1 evidence card',
+    groups: [
+      {n:21, label:'agree', tone:'teal', on:'twenty one'},
+      {n:22, label:'minor issues', tone:'gold', on:'twenty two'},
+      {n:1, label:'disagree', tone:'cream', on:'on one'}
+    ],
+    flips: [{i:27, on:'two of the flags'}, {i:36, on:'a number'}],
+    flipLabel: 'said a number was wrong'
+  });
+};
+</script>

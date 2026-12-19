@@ -6,7 +6,9 @@ are `CHANNEL-RULES.md` (read it before any video work).
 
 **Not this folder:** Terry's own **on-camera** videos are made in `~/code/jarvis-brain/workspaces/video/`
 (start at its `AGENTS.md`). The tools `new-video.py`, `make-record.py`, `words.py`, `cues.py`, `stills.py`,
-`scene.py` and `master.py` in `tools/` belong to that workspace.
+`scene.py`, `master.py` and `capture-page.py` in `tools/` belong to that workspace, and so do the components
+`components/oncam-frame` (the frame) and `components/oncam-kit` (the graphic pieces; its `README.md` lists them,
+`build-demo.py --all` tests them).
 
 ## Where to go
 

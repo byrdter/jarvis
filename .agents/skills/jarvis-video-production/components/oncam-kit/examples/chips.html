@@ -1,0 +1,21 @@
+<!-- demo: {"layout":"CORNER","title":"Chip pills","say":"Six stages. A person picks the call at the start. The model runs the middle four. And a person signs off at the end."} -->
+<script>
+/* chips share the slot with another piece: here they label rows of a folder tree */
+window.cue_1 = function(tl, t0, t1, slot){
+  Kit.folderTree(tl, t0, t1, slot, {
+    title: 'grant-pipeline/',
+    items: [
+      {name:'01-pick-the-call/', on:'a person picks'},
+      {name:'02-collect/'}, {name:'03-screen/'}, {name:'04-score/'}, {name:'05-draft/'},
+      {name:'06-sign-off/', on:'a person signs'}
+    ]
+  });
+  Kit.chips(tl, t0, t1, slot, {
+    items: [
+      {text:'A person decides', on:'a person picks', x:46, y:10.5},
+      {text:'The model runs these', on:'the model runs', tone:'line', x:46, y:32},
+      {text:'A person signs off', on:'a person signs', x:46, y:53.5}
+    ]
+  });
+};
+</script>

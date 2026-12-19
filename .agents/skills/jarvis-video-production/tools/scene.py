@@ -13,13 +13,18 @@ graphic is built. Rebuilding is always safe: scene.py writes only chNN/ folders,
 
 A graphic file is markup for the slot, plus (optionally) a script defining
     window.cue_2_3 = function(tl, t0, t1, slot) { ... }       // t0/t1: the cue's start/end in the chapter
-All of its motion goes on tl, between t0 and t1.
+All of its motion goes on tl, between t0 and t1. The kit pieces (components/oncam-kit: Kit.folderTree,
+Kit.screen, Kit.flow ...) are loaded into every chapter, so most graphic files are one call to a piece.
+In a graphic file, {{start}}, {{end}} and {{dur}} become the cue's times in the chapter (a screen
+recording needs them: <video class="clip" data-start="{{start}}" data-duration="{{dur}}" ...>).
+Everything in 05_scene/assets/ is linked into each chapter's assets/ folder, so `assets/A03-page.png` works.
 """
 import argparse, json, os, re, shutil, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 KIT = HERE.parent / "components" / "oncam-frame"
+PIECES = HERE.parent / "components" / "oncam-kit"
 GSAP = "https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"
 FPS = 30
 
@@ -58,6 +63,32 @@ def link_media(src, dst):
         shutil.copy2(src, dst)
 
 
+def kit_source():
+    """The frame plus every kit piece, as one stylesheet and one script."""
+    css = (KIT / "frame.css").read_text() + "\n" + (PIECES / "kit.css").read_text()
+    js = "\n".join([(KIT / "frame.js").read_text(), (PIECES / "kit.js").read_text()] +
+                   [p.read_text() for p in sorted((PIECES / "pieces").glob("*.js"))])
+    return css, js
+
+
+def fill_times(fragment, start, end):
+    """{{start}}, {{end}}, {{dur}} in a graphic file: the cue's times in its chapter."""
+    for k, val in (("start", start), ("end", end), ("dur", round(end - start, 2))):
+        fragment = fragment.replace("{{" + k + "}}", str(val))
+    return fragment
+
+
+FOOTAGE = ('<video id="footage" class="clip" src="assets/cut.mp4" data-start="0" data-duration="{dur}" '
+           'data-media-start="{mstart}" data-volume="1" data-has-audio="true" playsinline></video>')
+
+
+def page(title, dur, slots, F, cam):
+    """One chapter's index.html. `cam` is what sits in the camera box (the footage tag, or a stand-in)."""
+    css, js = kit_source()
+    return PAGE.format(title=esc(title), gsap=GSAP, css=css, js=js, dur=dur, cam=cam,
+                       slots="\n".join(slots), F=json.dumps(F))
+
+
 def build(video):
     v = Path(video).expanduser().resolve()
     cj, wj, media = v / "05_scene" / "cues.json", v / "03_words" / "words.json", v / "02_take" / "cut.mp4"
@@ -66,7 +97,7 @@ def build(video):
             sys.exit(f"[scene] missing {p} (cues.json comes from `cues.py build`)")
     C, words = json.loads(cj.read_text()), json.loads(wj.read_text())
     gdir = v / "05_scene" / "graphics"
-    css, js = (KIT / "frame.css").read_text(), (KIT / "frame.js").read_text()
+    adir = v / "05_scene" / "assets"
     chapters = [{"id": c["id"], "title": c["title"]} for c in C["chapters"]]
     built = []
     for n, ch in enumerate(C["chapters"]):
@@ -80,7 +111,8 @@ def build(video):
             sid = c["id"].replace(".", "-")
             frag = gdir / f"{c['id']}.html"
             if frag.exists():
-                inner = frag.read_text(encoding="utf-8"); have += 1
+                inner = fill_times(frag.read_text(encoding="utf-8"), round(c["start"] - t0, 2), round(c["end"] - t0, 2))
+                have += 1
             elif c["layout"] == "CAM":
                 continue                    # CAM with no graphic: just Terry
             else:
@@ -91,10 +123,12 @@ def build(video):
         d = v / "05_scene" / f"ch{n + 1:02d}"
         d.mkdir(parents=True, exist_ok=True)
         link_media(media, d / "assets" / "cut.mp4")
+        for a in sorted(adir.glob("*")) if adir.is_dir() else []:
+            if a.is_file() and not a.name.startswith("."):
+                link_media(a, d / "assets" / a.name)
         write_if_changed(d / "hyperframes.json", json.dumps({"width": 1920, "height": 1080, "fps": FPS, "duration": dur}))
-        changed = write_if_changed(d / "index.html", PAGE.format(
-            title=esc(f'{ch["id"]} · {ch["title"]}'), gsap=GSAP, css=css, js=js, dur=dur, mstart=t0,
-            slots="\n".join(slots), F=json.dumps(F)))
+        changed = write_if_changed(d / "index.html", page(
+            f'{ch["id"]} · {ch["title"]}', dur, slots, F, FOOTAGE.format(dur=dur, mstart=t0)))
         built.append(d)
         print(f"[scene] ch{n + 1:02d} {ch['title']!r}: {dur:.1f} s, {len(cues)} cues, {have} graphics built, "
               f"{len(F['caps'])} captions" + ("" if changed else " (unchanged)"))
@@ -124,7 +158,7 @@ PAGE = """<!DOCTYPE html>
 <body>
 <div id="root" class="clip" data-composition-id="root" data-width="1920" data-height="1080" data-start="0" data-duration="{dur}">
   <div id="bg"><div class="dots"></div><div class="vig"></div></div>
-  <div id="cam"><video id="footage" class="clip" src="assets/cut.mp4" data-start="0" data-duration="{dur}" data-media-start="{mstart}" data-volume="1" data-has-audio="true" playsinline></video></div>
+  <div id="cam">{cam}</div>
   <div id="cam-label">Terry Byrd</div>
 {slots}
   <div id="rail"></div>
@@ -138,7 +172,8 @@ PAGE = """<!DOCTYPE html>
 const tl = gsap.timeline({{paused:true}});
 window.__timelines = window.__timelines || {{}};
 window.__timelines["root"] = tl;
-mountFrame(tl, {F});
+window.KIT_F = {F};          // the kit reads the chapter's words from here (Kit.clock)
+mountFrame(tl, window.KIT_F);
 </script>
 </body></html>
 """

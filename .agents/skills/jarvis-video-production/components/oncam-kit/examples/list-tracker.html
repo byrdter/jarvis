@@ -1,0 +1,13 @@
+<!-- demo: {"layout":"SPLIT","title":"Numbered list tracker","say":"Three checks, in order. First, Claude extracts the claim. Second, plain code checks every quote and number. Third, a second model audits the card."} -->
+<script>
+window.cue_1 = function(tl, t0, t1, slot){
+  Kit.listTracker(tl, t0, t1, slot, {
+    title: 'Three checks',
+    items: [
+      {text:'Claude extracts the claim', sub:'one card per claim', on:'first'},
+      {text:'Code checks quotes and numbers', sub:'word for word against the paper', on:'second'},
+      {text:'A second model audits the card', sub:'it sees the paper, not the first answer', on:'third'}
+    ]
+  });
+};
+</script>

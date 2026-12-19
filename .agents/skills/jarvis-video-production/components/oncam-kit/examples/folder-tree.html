@@ -1,0 +1,20 @@
+<!-- demo: {"layout":"CORNER","title":"Folder tree","say":"Here is the whole workspace. One file at the top is the door. Open one stage, and you find its contract. And the opinions live in their own folder, where a person can change them."} -->
+<script>
+window.cue_1 = function(tl, t0, t1, slot){
+  Kit.folderTree(tl, t0, t1, slot, {
+    title: 'research-workspace/',
+    items: [
+      {name:'AGENTS.md', kind:'file', on:'the door', note:'the door'},
+      {name:'pipelines/'},
+      {name:'01-collect/', depth:1},
+      {name:'02-screen/', depth:1},
+      {name:'03-cards/', depth:1, on:'one stage'},
+      {name:'CONTEXT.md', depth:2, kind:'file', on:'its contract', note:'the contract'},
+      {name:'prompt.md', depth:2, kind:'file'},
+      {name:'opinions/', on:'the opinions'},
+      {name:'evidence-strength.yaml', depth:1, kind:'file', on:'a person', note:'an opinion'},
+      {name:'wiki/'}
+    ]
+  });
+};
+</script>

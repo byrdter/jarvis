@@ -45,7 +45,7 @@ html,body{width:1920px;height:1080px;overflow:hidden;background:var(--navy);font
 #card .disc{position:absolute;right:150px;top:150px;width:120px;height:120px;border-radius:50%;background:var(--teal)}
 
 /* captions */
-#caps{position:absolute;z-index:12;left:0;right:0;bottom:64px;height:84px}
+#caps{position:absolute;z-index:22;left:0;right:0;bottom:64px;height:84px}
 .cap{position:absolute;left:50%;bottom:0;transform:translateX(-50%);white-space:nowrap;opacity:0;
   padding:14px 30px;border-radius:14px;background:rgba(10,16,28,.82);
   font:800 48px/1.1 var(--sans);color:#fff;letter-spacing:.01em}

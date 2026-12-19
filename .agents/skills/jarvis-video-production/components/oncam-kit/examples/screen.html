@@ -1,0 +1,15 @@
+<!-- demo: {"layout":"VISUAL","title":"Screen, outline, chip","say":"This is the real page, not a mock up. Here is the title. Now look closer. Here is the abstract, the part we will test. The outline stays on until the scene changes."} -->
+<script>
+/* size and rects are copied from assets/arxiv-1706.03762.json, written by tools/capture-page.py */
+window.cue_1 = function(tl, t0, t1, slot){
+  Kit.screen(tl, t0, t1, slot, {
+    src: 'assets/arxiv-1706.03762.png', size: [2560, 2394],
+    kicker: 'arxiv.org/abs/1706.03762 · captured 2026-12-19',
+    views: [{x:0, y:0, w:2560}, {on:'look closer', x:0, y:110, w:2400}],
+    marks: [
+      {on:'the title', rect:[40, 212, 2002, 56], chip:'PREPRINT · arXiv 1706.03762', chipAt:'right'},
+      {on:'the abstract', rect:[80, 369, 1882, 380], chip:'THE ABSTRACT', chipAt:'side'}
+    ]
+  });
+};
+</script>

@@ -1,0 +1,14 @@
+<!-- demo: {"layout":"VISUAL","title":"Flow diagram","say":"Extract the claim. Check the quotes. Get a second opinion. Then a human reads the flags, and the loop starts again with the next batch of papers."} -->
+<script>
+window.cue_1 = function(tl, t0, t1, slot){
+  Kit.flow(tl, t0, t1, slot, {
+    nodes: [
+      {label:'Extract', sub:'Claude reads the paper', on:'extract'},
+      {label:'Check', sub:'code matches every quote', on:'check'},
+      {label:'Second opinion', sub:'another model audits', on:'second opinion'},
+      {label:'Human', sub:'reads only the flags', on:'a human'}
+    ],
+    loop: {label:'next batch', on:'the loop'}
+  });
+};
+</script>

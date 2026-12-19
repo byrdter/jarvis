@@ -1,0 +1,12 @@
+<!-- demo: {"layout":"CORNER","title":"Screen recording (test pattern)","say":"A screen recording works the same way. The clip plays in the frame. An outline lands on the part we are talking about, and a chip names it."} -->
+<video id="rec" class="clip" src="assets/test-recording.mp4" data-start="{{start}}" data-duration="{{dur}}" data-media-start="0" data-volume="0" muted playsinline></video>
+<script>
+/* a recording goes in the file as a <video> tag; Kit.screen picks it up, frames it and draws over it.
+   The demo plays a generated test pattern, since no real recording exists yet. */
+window.cue_1 = function(tl, t0, t1, slot){
+  Kit.screen(tl, t0, t1, slot, {
+    size: [1280, 720], kicker: 'test pattern · stands in for a screen recording',
+    marks: [{on:'an outline', rect:[420, 200, 440, 150], chip:'THE CLOCK', chipAt:'below'}]
+  });
+};
+</script>

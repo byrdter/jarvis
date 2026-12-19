@@ -1,0 +1,13 @@
+<!-- demo: {"layout":"VISUAL","title":"Before / after split","say":"The old way is one long prompt. Every rule lives in it, and nobody else can read it. The new way is a folder. Each file does one job, and anyone can open it."} -->
+<script>
+window.cue_1 = function(tl, t0, t1, slot){
+  Kit.beforeAfter(tl, t0, t1, slot, {
+    left:  {label:'Before', title:'One long prompt', items:[
+      {text:'Every rule in one place', on:'every rule'},
+      {text:'Only its author can read it', on:'nobody else'}]},
+    right: {label:'After', title:'A folder of small files', on:'the new way', items:[
+      {text:'Each file does one job', on:'one job'},
+      {text:'Anyone can open it', on:'anyone'}]}
+  });
+};
+</script>

@@ -1,0 +1,16 @@
+<!-- demo: {"layout":"VISUAL","title":"Ghost placeholders","say":"Every card has six fields. The claim. The effect size. The design. The sample. The mechanism. And the limits."} -->
+<script>
+window.cue_1 = function(tl, t0, t1, slot){
+  Kit.ghosts(tl, t0, t1, slot, {
+    title: 'One evidence card', cols: 3,
+    items: [
+      {label:'Claim', value:'What the paper says', sub:'in its own words', on:'the claim'},
+      {label:'Effect size', value:'How big', sub:'with its standard error', on:'the effect size'},
+      {label:'Design', value:'How they know', sub:'trial, panel or survey', on:'the design'},
+      {label:'Sample', value:'Who, and how many', sub:'country, years, n', on:'the sample'},
+      {label:'Mechanism', value:'Why it works', sub:'the path the authors propose', on:'the mechanism'},
+      {label:'Limits', value:'Where it stops', sub:'what the paper does not show', on:'the limits'}
+    ]
+  });
+};
+</script>

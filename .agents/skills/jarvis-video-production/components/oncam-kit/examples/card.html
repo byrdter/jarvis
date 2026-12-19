@@ -1,0 +1,18 @@
+<!-- demo: {"layout":"CORNER","title":"Card over dimmed screen","say":"The page is long, so here is what matters. Eight authors. One new architecture. And it drops recurrence entirely."} -->
+<script>
+window.cue_1 = function(tl, t0, t1, slot){
+  Kit.screen(tl, t0, t1, slot, {
+    src: 'assets/arxiv-1706.03762.png', size: [2560, 2394],
+    kicker: 'arxiv.org/abs/1706.03762',
+    views: [{x:0, y:110, w:2100}]
+  });
+  Kit.card(tl, t0, t1, slot, {
+    top: 56, on: 'here is what matters', kicker: 'What the page says', title: 'Attention Is All You Need (2017)',
+    lines: [
+      {text:'Eight authors', on:'eight authors'},
+      {text:'One new architecture: the Transformer', on:'one new architecture'},
+      {text:'No recurrence, no convolutions', on:'drops recurrence'}
+    ]
+  });
+};
+</script>

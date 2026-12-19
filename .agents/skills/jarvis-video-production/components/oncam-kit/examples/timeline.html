@@ -1,0 +1,14 @@
+<!-- demo: {"layout":"VISUAL","title":"Timeline","say":"The platform was measured in twenty twenty. Engagement was measured in twenty twenty one, and again in twenty twenty two. But the launch date is nowhere in the data."} -->
+<script>
+window.cue_1 = function(tl, t0, t1, slot){
+  Kit.timeline(tl, t0, t1, slot, {
+    title: 'What was measured, and when',
+    events: [
+      {date:'?', label:'launch date: not in the data', missing:true, on:'the launch date'},
+      {date:'2020', label:'platform status measured', on:'twenty twenty'},
+      {date:'2021', label:'engagement measured', on:'twenty twenty one'},
+      {date:'2022', label:'engagement measured again', on:'twenty twenty two'}
+    ]
+  });
+};
+</script>

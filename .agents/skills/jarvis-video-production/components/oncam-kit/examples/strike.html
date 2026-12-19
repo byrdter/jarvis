@@ -1,0 +1,10 @@
+<!-- demo: {"layout":"SPLIT","title":"Strike-through","say":"The usual advice is to write a better prompt. That is not the fix. Give the model a folder it can walk, and let it find what it needs."} -->
+<script>
+window.cue_1 = function(tl, t0, t1, slot){
+  Kit.strike(tl, t0, t1, slot, {
+    kicker: 'The usual advice', text: 'Write a better prompt', sub: 'one long instruction, rewritten forever',
+    on: 'that is not',
+    replace: {text:'Give it a folder it can walk', on:'give the model'}
+  });
+};
+</script>
