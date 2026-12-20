@@ -17,6 +17,7 @@ This file only routes. Read the one row that matches the task, then only what it
 | Terry replies to the brief: "keep N", "drop that", "more like this", "fix the audit" | `~/code/jarvis-brain/workspaces/daily-brain/replies.md` |
 | A scheduled job (collect, curate, brief, heartbeat, reflect, audit) | `~/code/jarvis-brain/workspaces/daily-brain/START-HERE.md` |
 | Research papers, "open EBSCO", publishers, Tier 3 | `infra/laptop/RESEARCH-FETCHERS.md` and `~/code/jarvis-brain/workspaces/ai-absorption/START-HERE.md` |
+| A research lens (a scholar's way of thinking, as a plain-text file) | `~/code/jarvis-brain/workspaces/lenses/START-HERE.md`; works list: `infra/laptop/lens-works.py` |
 | A second opinion, "ask the council" | `.agents/skills/council/SKILL.md` (Codex only; never propose Gemini) |
 | Where a fact should be saved | `docs/MEMORY.md` |
 | How the pieces fit, folders, paths, past phases | `docs/ARCHITECTURE.md` |
