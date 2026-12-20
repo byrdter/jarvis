@@ -80,9 +80,14 @@ by the script; Terry submits through the funder's portal.
 A lens is built from one scholar's published work (`jarvis-brain/workspaces/lenses/START-HERE.md`; the scholars
 are named only in the brain). `lens-works.py <slug>` lists every work from OpenAlex and marks what we hold and
 how each missing one can be fetched. `lens-works.py <slug> queue` puts the library papers at the front of the
-EBSCO and publisher queues: one entry per journal, tagged `"lens": "<slug>"`, with the exact years
-(`"years": "1989,1991,2001-2003"`; both fetchers take lists now) and the surname (`"and": "AU <surname>"` for
-EBSCO, `"author": "<regex>"` for a publisher). The hourly job fetches them at its usual pace and caps; rerunning
+queues, tagged `"lens": "<slug>"`. For EBSCO it is one entry, `{"author": "<surname>", "first": "<regex>",
+"code": "LENS/<slug>", "skip_sources": "<regex>"}`: a single author search across every journal EBSCO carries
+(`ebsco-fetch.py author <surname> --code LENS/<slug> --dry-run` shows what it would get), skipping namesakes,
+conference abstracts, journals a publisher queue covers, and any DOI another manifest already has. PDFs land flat
+in `licensed-pdfs/LENS/<slug>/`, text in `raw/research/journals/LENS/<slug>/`. For a publisher it is one entry per
+journal with the exact years (`"years": "1989,1991,2001-2003"`; both fetchers take lists now) and
+`"author": "<regex>"`. EBSCO has no PDF for AMR and AMJ before about 2005, nor for most of Management Science
+before 2005, QJE, REStat or CACM: it only links out, so those are JSTOR-by-hand candidates. The hourly job fetches them at its usual pace and caps; rerunning
 `queue` replaces that lens's entries. `lens-works.py <slug> open` downloads the free legal copies, one at a time,
 to `~/JARVIS-Research/open-pdfs/lenses/<slug>/` and writes text to `jarvis-brain/raw/research/lenses/<slug>/fulltext/`.
 Many sites refuse a script for their free copies, so `lens-works.py <slug> browser` gets the rest through the

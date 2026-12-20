@@ -15,9 +15,10 @@ work from OpenAlex, folds preprint and journal versions of the same title into o
 Out: `jarvis-brain/raw/research/lenses/<slug>/works.jsonl` and a readable `WORKS.md` beside lens.toml.
 
     lens-works.py <slug|all>          the list (downloads nothing)
-    lens-works.py <slug|all> queue    put the library papers at the front of the EBSCO and publisher queues, as
-                                      one entry per journal: the scholar's surname and the exact years. The
-                                      hourly job fetches them at its usual pace and caps. Safe to rerun.
+    lens-works.py <slug|all> queue    put the library papers at the front of the queues: for EBSCO one author
+                                      search across every journal it carries; for a publisher one entry per
+                                      journal with the exact years and the surname. The hourly job fetches
+                                      them at its usual pace and caps. Safe to rerun.
     lens-works.py <slug|all> open     download the free legal copies (one at a time, 2 s apart) and put their
                                       text in raw/research/lenses/<slug>/fulltext/<openalex id>.md
 
@@ -25,8 +26,8 @@ Out: `jarvis-brain/raw/research/lenses/<slug>/works.jsonl` and a readable `WORKS
                                       (ebsco-fetch.py's, port 9333), 8-15 s apart; a site that shows a challenge
                                       page is left alone, never worked around
 
-lens.toml may add `ebsco_extra = [{code = "HBR", years = "1997,1998"}]` for journal-years OpenAlex files under
-another name. Conference abstracts, book reviews, datasets and non-English reprints are never fetched."""
+lens.toml: `name`, `openalex_authors`, and `first` (a regex on the first name, to drop namesakes in EBSCO's
+author search). Conference abstracts, book reviews, datasets and non-English reprints are never fetched."""
 import base64
 import json
 import re
@@ -93,9 +94,14 @@ def holdings():
     pdf, meta, text = set(), {}, set()
     for m in PDFS.rglob("manifest.jsonl"):
         for line in m.open():
-            d = norm_doi(json.loads(line).get("doi"))
+            rec = json.loads(line)
+            if rec.get("status", "ok") != "ok":
+                continue
+            d = norm_doi(rec.get("doi"))
             if d:
                 pdf.add(d)
+            if "LENS" in m.parts:      # magazine pieces carry no DOI: match those by title
+                pdf.add("t:" + norm_title(rec.get("title"))[:60])
     p = KB / "papers.jsonl"
     if p.exists():
         for line in p.open():
@@ -177,7 +183,7 @@ def mark(rows, pdf, meta, text, pubs, own=frozenset()):
         ids = [r["id"]] + [v["id"] for v in r["versions"]]
         dois = [d for d in [r["doi"]] + [v["doi"] for v in r["versions"]] if d]
         kb = next((meta[k] for k in dois + ids if k in meta), None)
-        r["have"] = ("pdf" if any(d in pdf for d in dois) else
+        r["have"] = ("pdf" if any(d in pdf for d in dois) or "t:" + norm_title(r["title"])[:60] in pdf else
                      "text" if kb in text or any(i in text or i in own for i in ids) else
                      "meta" if kb else "")
         if r["have"] in ("pdf", "text"):
@@ -226,23 +232,23 @@ def works(slug):
 
 
 def queue(slug):
-    """One queue entry per journal, tagged with the lens, ahead of the standing queue (they are small)."""
+    """Queue entries tagged with the lens, ahead of the standing queue (they are small)."""
     conf = tomllib.loads((WS / slug / "lens.toml").read_text())
     surname = conf["name"].split()[-1]
     pubs, by = publisher_issns(), {}
     for r in works(slug):
         if not wanted(r) or r["route"] not in ("ebsco", "wiley", "tandf"):
             continue
-        key = (r["route"], next(i for i in r["issns"] if i in (EBSCO if r["route"] == "ebsco" else pubs)))
-        by.setdefault(key, set()).add(r["year"])
-    for x in conf.get("ebsco_extra", []):
-        issn = next(i for i, c in EBSCO.items() if c == x["code"])
-        by.setdefault(("ebsco", issn), set()).update(int(y) for y in str(x["years"]).split(","))
+        if r["route"] != "ebsco":
+            by.setdefault((r["route"], next(i for i in r["issns"] if i in pubs)), set()).add(r["year"])
     years = lambda ys: ",".join(str(y) for y in sorted(ys))
+    # EBSCO: one author search across every journal it carries, not journal by journal. Journals a publisher
+    # queue covers are left to that queue; conference abstracts and trade-press reprints are left out.
     f = CONF / "ebsco.json"
     c = json.loads(f.read_text())
-    new = [{"journal": EBSCO_NAMES[EBSCO[i]], "code": EBSCO[i], "years": years(ys), "and": f"AU {surname}", "lens": slug}
-           for (route, i), ys in sorted(by.items()) if route == "ebsco"]
+    skip = "|".join(["Proceedings", "Informationweek", "Wall Street Journal"]
+                    + sorted({re.escape(q["journal"]) for qs in json.loads((CONF / "publishers.json").read_text())["queues"].values() for q in qs}))
+    new = [{"author": surname, "first": conf.get("first", ""), "code": f"LENS/{slug}", "skip_sources": skip, "lens": slug}]
     c["queue"] = new + [q for q in c["queue"] if q.get("lens") != slug]
     f.write_text(json.dumps(c, indent=1) + "\n")
     f = CONF / "publishers.json"
@@ -255,8 +261,8 @@ def queue(slug):
         c["queues"][pub] = add + [q for q in qs if q.get("lens") != slug]
         n += len(add)
     f.write_text(json.dumps(c, indent=1) + "\n")
-    print(f"{slug}: {len(new)} EBSCO and {n} publisher queue entries, "
-          f"{sum(len(v) for v in by.values())} journal-years")
+    print(f"{slug}: 1 EBSCO author entry and {n} publisher queue entries "
+          f"({sum(len(v) for v in by.values())} journal-years)")
 
 
 def keep(slug, r, data, u):

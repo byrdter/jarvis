@@ -219,6 +219,67 @@ def fetch_journal(pg, journal, code, years, db="buh", types="", max_per_day=150,
     return "done"
 
 
+def fetch_author(pg, q, max_per_day=150, delay="12-30", dry_run=False):
+    """One scholar's papers across every journal EBSCO carries, from a single author search (a research lens:
+    jarvis-brain/workspaces/lenses). q: {"author": surname, "first": regex on the first name (drops namesakes),
+    "code": folder under the PDF root, "skip_sources": regex on the journal name (e.g. ones a publisher queue
+    covers)}. Skips anything another manifest already has by DOI. Returns "done" or "cap"; raises Blocked."""
+    code = q["code"]
+    out = PDFROOT / code
+    out.mkdir(parents=True, exist_ok=True)
+    manifest = out / "manifest.jsonl"
+    have = {json.loads(l)["ebsco_id"] for l in open(manifest)} if manifest.exists() else set()
+    held = {(json.loads(l).get("doi") or "").lower() for m in PDFROOT.rglob("manifest.jsonl") if m != manifest for l in open(m)}
+    who = re.compile(rf"{q['author']},\s*(?:{q.get('first', '')})|(?:{q.get('first', '')})\S*\s+(?:\S+\s+)?{q['author']}", re.I)
+    skip = re.compile(q["skip_sources"], re.I) if q.get("skip_sources") else None
+    lo, hi = (float(x) for x in delay.split("-"))
+    items, off = [], 0
+    while True:
+        s = search(pg, f"AU {q['author']}", q.get("db", "buh"), off)
+        items += s["items"]
+        off += 50
+        if off >= s["totalItems"] or not s["items"]:
+            break
+        time.sleep(random.uniform(3, 6))
+    todo = [it for it in items if it["id"] not in have
+            and any(who.search(clean(c["name"])) for c in it.get("contributors") or [])
+            and not (skip and skip.search(clean(it.get("source") or "")))
+            and not (it.get("doi") and it["doi"].lower() in held)]
+    log(f"{code}: {len(items)} items for AU {q['author']}, {len(todo)} to fetch")
+    for it in todo:
+        if not dry_run and ledger_count() >= max_per_day:
+            log(f"Daily cap of {max_per_day} PDFs reached; the next run resumes where this stopped.")
+            return "cap"
+        url = pdf_link(it)
+        year = (it.get("publicationDate") or "0000")[:4]
+        rec = {"ebsco_id": it["id"], "an": it.get("an"), "doi": it.get("doi"), "journal": clean(it.get("source")).replace("&amp;", "&"),
+               "code": code, "date": it.get("publicationDate"), "volume": it.get("volume"), "issue": it.get("issue"),
+               "pages": f"{it.get('pageStart')}-{it.get('pageEnd')}", "doc_type": (it.get("docTypes") or [""])[0],
+               "title": clean(it["title"]["value"]), "authors": [clean(c["name"]) for c in it.get("contributors") or []],
+               "abstract": clean((it.get("abstract") or {}).get("value")),
+               "subjects": [clean(s["name"]["value"]) for s in it.get("subjects") or []]}
+        if dry_run:
+            print(f"  would fetch: {year} {rec['journal'][:34]:34} {'pdf ' if url else 'NO PDF '}{rec['title'][:70]}")
+            continue
+        if not url:
+            rec["status"] = "no-pdf"
+        else:
+            r = pg.request.get(url, headers={"accept": "application/json, text/plain, */*", "accept-language": "en-US,en;q=0.9"})
+            body = r.body()
+            if r.status != 200 or body[:5] != b"%PDF-":
+                raise Blocked(f"EBSCO sent {r.status} {r.headers.get('content-type')} instead of a PDF")
+            f = out / f"{year}_{slug(rec['journal'], 24)}_{it.get('pageStart') or 'x'}_{slug(rec['title'])}.pdf"
+            f.write_bytes(body)
+            rec.update(status="ok", file=str(f.relative_to(PDFROOT)))
+            ledger_count(1)
+            log(f"  ok {code} {rec['date']} {rec['title'][:80]}")
+            time.sleep(random.uniform(lo, hi))
+        with open(manifest, "a") as m:
+            m.write(json.dumps(rec) + "\n")
+        have.add(it["id"])
+    return "done"
+
+
 def log(msg):
     line = f"{datetime.datetime.now():%F %T} {msg}"
     print(line, flush=True)
@@ -255,6 +316,17 @@ def cmd_fetch(a):
     print(f"Done; {ledger_count()} PDFs today.")
 
 
+def cmd_author(a):
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        pg = page(p)
+        if not signed_in(pg):
+            sys.exit("Not signed in: click 'Sign in to your institution' in the EBSCO window, then rerun.")
+        fetch_author(pg, {"author": a.author, "first": a.first, "code": a.code, "skip_sources": a.skip_sources},
+                     dry_run=a.dry_run)
+    print(f"Done; {ledger_count()} PDFs today.")
+
+
 def cmd_run_queue(a):
     lock = open(LOG.parent / "ebsco.lock", "w")
     try:
@@ -273,6 +345,10 @@ def cmd_run_queue(a):
             return notify_once("Library downloads are paused: the library sign-in in the EBSCO window has expired. Click \"Sign in to your institution\" there; the next hourly run picks up.")
         try:
             for q in queue:
+                if q.get("author"):
+                    if fetch_author(pg, q, a.max_per_day) == "cap":
+                        break
+                    continue
                 if fetch_journal(pg, q["journal"], q["code"], q.get("years", "2018-2026"), q.get("db", "buh"),
                                  q.get("types", ""), a.max_per_day, extra=q.get("and", ""),
                                  only=q.get("only", ""), dest=q.get("dest", "")) == "cap":
@@ -311,7 +387,7 @@ def extract(code):
             print("skip", rec["file"], e)
             continue
         text = re.sub(r"[ \t]+", " ", text).strip()
-        head = (f"# {rec['title']}\n\n{'; '.join(rec['authors'])} ({rec['date'][:4]}). {rec['journal']} "
+        head = (f"# {rec['title']}\n\n{'; '.join(rec['authors'])} ({(rec['date'] or '')[:4]}). {rec['journal']} "
                 f"{rec['volume']}({rec['issue']}): {rec['pages']}. https://doi.org/{rec['doi']}\n"
                 f"Type: {rec['doc_type']}. Subjects: {', '.join(rec['subjects'])}. Licensed copy via the library ({rec.get('via', 'EBSCO')}); "
                 f"personal research use only. Ontology nodes: {' '.join(nodes.get((rec['doi'] or '').lower(), [])) or 'untagged'}.\n\n**Abstract:** {rec['abstract']}\n\n---\n\n")
@@ -337,7 +413,14 @@ if __name__ == "__main__":
     f.add_argument("--dry-run", action="store_true")
     e = sub.add_parser("extract")
     e.add_argument("--code", required=True)
+    au = sub.add_parser("author", help="one scholar across all journals; see fetch_author")
+    au.add_argument("author")
+    au.add_argument("--first", default="")
+    au.add_argument("--code", required=True)
+    au.add_argument("--skip-sources", default="")
+    au.add_argument("--dry-run", action="store_true")
     r = sub.add_parser("run-queue")
     r.add_argument("--max-per-day", type=int, default=150)
     a = ap.parse_args()
-    {"open": cmd_open, "status": cmd_status, "fetch": cmd_fetch, "extract": cmd_extract, "run-queue": cmd_run_queue}[a.cmd](a)
+    {"open": cmd_open, "status": cmd_status, "fetch": cmd_fetch, "extract": cmd_extract, "run-queue": cmd_run_queue,
+     "author": cmd_author}[a.cmd](a)
