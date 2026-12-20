@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """File JSTOR PDFs that Terry downloaded by hand. JSTOR's terms forbid scripted downloads, so Terry clicks
-Download on each article (JSTOR names the file <stable id>.pdf); this moves each one from ~/Downloads into the
+Download on each article; this finds each one in ~/Downloads (any file name: JSTOR's cover page carries the
+"Stable URL .../stable/<id>", which is what's matched) and moves it into the
 journal folder under the same naming as the EBSCO fetcher, records it in the manifest and extracts the text.
 
     python3 -P jstor-file.py page     # writes the click list (HTML) and prints its path
-    python3 -P jstor-file.py file     # files whatever has arrived; safe to rerun
+    python3 -P jstor-file.py file [folder ...]   # files whatever has arrived (default ~/Downloads); safe to rerun
 List: ~/.config/jarvis/misq-jstor.json (year, vol, iss, page, pages, section, title, authors, doi, jstor_id).
 """
 import importlib.util, json, re, shutil, sys
@@ -34,16 +35,31 @@ def page():
                    "\"file the JSTOR papers\". Crossed-out ones are already filed.</p><ol>" + rows + "</ol>")
     print(out)
 
+def stable_id(pdf):
+    import fitz
+    try:
+        m = re.search(r"jstor\.org/stable/(\d+)", fitz.open(pdf)[0].get_text())
+    except Exception:
+        return None
+    return m and m.group(1)
+
+
 def file():
+    folders = [Path(a).expanduser() for a in sys.argv[2:]] or [DL]
+    found = {}
+    for d in folders:
+        for pdf in d.glob("*.pdf"):
+            jid = stable_id(pdf)
+            if jid:
+                found[jid] = pdf
     man = ef.PDFROOT / CODE / "manifest.jsonl"
     have = {json.loads(l).get("ebsco_id") for l in open(man)} if man.exists() else set()
     n = 0
     for r in items():
         key = f"jstor:{r['jstor_id']}"
-        cands = sorted(DL.glob(f"{r['jstor_id']}*.pdf"))
-        if key in have or not cands:
+        src = found.get(r["jstor_id"])
+        if key in have or not src:
             continue
-        src = cands[-1]
         if src.read_bytes()[:5] != b"%PDF-":
             print("not a PDF, skipped:", src); continue
         f = target(r); f.parent.mkdir(parents=True, exist_ok=True)
