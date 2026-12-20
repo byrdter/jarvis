@@ -159,20 +159,27 @@ class Blocked(Exception):
     pass
 
 
+def year_list(years):
+    """ "2018-2026", or single years and ranges with commas: "1989,1991,2001-2003" (one scholar's papers)."""
+    out = []
+    for part in str(years).split(","):
+        y0, _, y1 = part.strip().partition("-")
+        out += range(int(y0), int(y1 or y0) + 1)
+    return out
+
+
 def fetch_journal(pg, journal, code, years, db="buh", types="", max_per_day=150, delay="12-30", dry_run=False, extra="",
                   only="", dest=""):
     """Returns "done" or "cap"; raises Blocked if EBSCO stops serving PDFs.
     only: a JSON file listing "volume/issue/firstpage" keys; fetch just those articles (e.g. MISQ's theory papers).
     dest: put the PDFs flat in <CODE>/<dest>/ as year_vol-issue_page_title.pdf instead of <CODE>/<year>/."""
     keys = set(json.loads(Path(only).expanduser().read_text())) if only else None
-    y0, _, y1 = years.partition("-")
-    y0, y1 = int(y0), int(y1 or y0)
     out = PDFROOT / code
     out.mkdir(parents=True, exist_ok=True)
     manifest = out / "manifest.jsonl"
     have = {json.loads(l)["ebsco_id"] for l in open(manifest)} if manifest.exists() else set()
     lo, hi = (float(x) for x in delay.split("-"))
-    for year in range(y0, y1 + 1):
+    for year in year_list(years):
         items = year_items(pg, journal, db, year, extra)
         todo = [it for it in items if it["id"] not in have and (not types or set(it.get("docTypes") or []) & set(types.split(",")))
                 and (keys is None or f"{it.get('volume')}/{it.get('issue')}/{it.get('pageStart')}" in keys)]

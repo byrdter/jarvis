@@ -13,9 +13,16 @@ work from OpenAlex, folds preprint and journal versions of the same title into o
          2010, by hand), or other (not covered yet)
 
 Out: `jarvis-brain/raw/research/lenses/<slug>/works.jsonl` and a readable `WORKS.md` beside lens.toml.
-Nothing is downloaded here.
 
-Usage: lens-works.py <slug> | all"""
+    lens-works.py <slug|all>          the list (downloads nothing)
+    lens-works.py <slug|all> queue    put the library papers at the front of the EBSCO and publisher queues, as
+                                      one entry per journal: the scholar's surname and the exact years. The
+                                      hourly job fetches them at its usual pace and caps. Safe to rerun.
+    lens-works.py <slug|all> open     download the free legal copies (one at a time, 2 s apart) and put their
+                                      text in raw/research/lenses/<slug>/fulltext/<openalex id>.md
+
+lens.toml may add `ebsco_extra = [{code = "HBR", years = "1997,1998"}]` for journal-years OpenAlex files under
+another name. Conference abstracts, book reviews, datasets and non-English reprints are never fetched."""
 import json
 import re
 import sys
@@ -33,8 +40,17 @@ KB = BRAIN / "raw/research/ai-absorption"
 PDFS = Path.home() / "JARVIS-Research/licensed-pdfs"
 CONF = Path.home() / ".config/jarvis"
 UA = "jarvis-research-harvest/1.0"
-SELECT = ("id,doi,title,publication_year,type,cited_by_count,authorships,primary_location,"
-          "best_oa_location,open_access,abstract_inverted_index")
+SELECT = ("id,doi,title,publication_year,type,language,cited_by_count,authorships,primary_location,"
+          "best_oa_location,locations,abstract_inverted_index")
+OPEN_PDFS = Path.home() / "JARVIS-Research/open-pdfs/lenses"
+WEB_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
+SKIP_TYPES = {"conference-abstract", "book-review", "dataset", "erratum", "study-registration", "reference-entry",
+              "paratext", "retraction"}
+# The EBSCO fetcher's own names for these journals (RESEARCH-FETCHERS.md).
+EBSCO_NAMES = {"AMR": "Academy of Management Review", "ISR": "Information Systems Research (INFORMS)",
+               "OS": "Organization Science (INFORMS)", "MISQ": "MIS Quarterly", "AMJ": "Academy of Management Journal",
+               "ASQ": "Administrative Science Quarterly", "AMA": "Academy of Management Annals",
+               "HBR": "Harvard Business Review", "MS": "Management Science (INFORMS)"}
 # Journals the EBSCO fetcher can get full text for (RESEARCH-FETCHERS.md), by ISSN.
 EBSCO = {"0363-7425": "AMR", "1047-7047": "ISR", "1047-7039": "OS", "0276-7783": "MISQ", "0001-4273": "AMJ",
          "0001-8392": "ASQ", "1941-6520": "AMA", "0017-8012": "HBR", "0025-1909": "MS"}
@@ -101,7 +117,10 @@ def row(w):
             "year": w.get("publication_year"), "type": w.get("type"), "venue": src.get("display_name") or "",
             "issns": src.get("issn") or [], "cited_by": w.get("cited_by_count") or 0,
             "authors": [a["author"]["display_name"] for a in (w.get("authorships") or [])][:15],
+            "language": w.get("language") or "",
             "oa_url": oa.get("pdf_url") or oa.get("landing_page_url") or "",
+            "oa_pdfs": list(dict.fromkeys(l["pdf_url"] for l in [oa] + (w.get("locations") or [])
+                                          if l.get("is_oa") and l.get("pdf_url"))),
             "oa_license": oa.get("license") or "", "abstract": abstract(w.get("abstract_inverted_index"))}
 
 
@@ -133,19 +152,25 @@ def fold(rows):
                              "type": r["type"], "oa_url": r["oa_url"]} for r in g[1:]]
         if not best["oa_url"]:
             best["oa_url"] = next((r["oa_url"] for r in g if r["oa_url"]), "")
+        best["oa_pdfs"] = list(dict.fromkeys(u for r in g for u in r["oa_pdfs"]))
         if not best["abstract"]:
             best["abstract"] = next((r["abstract"] for r in g if r["abstract"]), "")
         out.append(best)
     return sorted(out, key=lambda r: -r["cited_by"])
 
 
-def mark(rows, pdf, meta, text, pubs):
+def wanted(r):
+    """Worth fetching: not an abstract, review, dataset or a reprint in another language."""
+    return r["type"] not in SKIP_TYPES and r.get("language") in ("en", "")
+
+
+def mark(rows, pdf, meta, text, pubs, own=frozenset()):
     for r in rows:
         ids = [r["id"]] + [v["id"] for v in r["versions"]]
         dois = [d for d in [r["doi"]] + [v["doi"] for v in r["versions"]] if d]
         kb = next((meta[k] for k in dois + ids if k in meta), None)
         r["have"] = ("pdf" if any(d in pdf for d in dois) else
-                     "text" if kb in text or any(i in text for i in ids) else
+                     "text" if kb in text or any(i in text or i in own for i in ids) else
                      "meta" if kb else "")
         if r["have"] in ("pdf", "text"):
             r["route"] = ""
@@ -187,9 +212,89 @@ def report(slug, name, rows):
     (WS / slug / "WORKS.md").write_text("\n".join(lines) + "\n")
 
 
+def works(slug):
+    return [json.loads(l) for l in (RAW / slug / "works.jsonl").open()]
+
+
+def queue(slug):
+    """One queue entry per journal, tagged with the lens, ahead of the standing queue (they are small)."""
+    conf = tomllib.loads((WS / slug / "lens.toml").read_text())
+    surname = conf["name"].split()[-1]
+    pubs, by = publisher_issns(), {}
+    for r in works(slug):
+        if not wanted(r) or r["route"] not in ("ebsco", "wiley", "tandf"):
+            continue
+        key = (r["route"], next(i for i in r["issns"] if i in (EBSCO if r["route"] == "ebsco" else pubs)))
+        by.setdefault(key, set()).add(r["year"])
+    for x in conf.get("ebsco_extra", []):
+        issn = next(i for i, c in EBSCO.items() if c == x["code"])
+        by.setdefault(("ebsco", issn), set()).update(int(y) for y in str(x["years"]).split(","))
+    years = lambda ys: ",".join(str(y) for y in sorted(ys))
+    f = CONF / "ebsco.json"
+    c = json.loads(f.read_text())
+    new = [{"journal": EBSCO_NAMES[EBSCO[i]], "code": EBSCO[i], "years": years(ys), "and": f"AU {surname}", "lens": slug}
+           for (route, i), ys in sorted(by.items()) if route == "ebsco"]
+    c["queue"] = new + [q for q in c["queue"] if q.get("lens") != slug]
+    f.write_text(json.dumps(c, indent=1) + "\n")
+    f = CONF / "publishers.json"
+    c = json.loads(f.read_text())
+    n = 0
+    for pub, qs in c["queues"].items():
+        base = {q["issn"]: q for q in qs if not q.get("lens")}
+        add = [{"issn": i, "code": base[i]["code"], "journal": base[i]["journal"], "years": years(ys),
+                "author": surname, "lens": slug} for (route, i), ys in sorted(by.items()) if route == pub]
+        c["queues"][pub] = add + [q for q in qs if q.get("lens") != slug]
+        n += len(add)
+    f.write_text(json.dumps(c, indent=1) + "\n")
+    print(f"{slug}: {len(new)} EBSCO and {n} publisher queue entries, "
+          f"{sum(len(v) for v in by.values())} journal-years")
+
+
+def fetch_open(slug):
+    import fitz  # PyMuPDF
+    pdfs, text = OPEN_PDFS / slug, RAW / slug / "fulltext"
+    pdfs.mkdir(parents=True, exist_ok=True)
+    text.mkdir(parents=True, exist_ok=True)
+    log = (RAW / slug / "open-log.jsonl").open("a")
+    res = Counter()
+    for r in works(slug):
+        out = text / f"{r['id']}.md"
+        if r["route"] != "open" or not wanted(r) or out.exists():
+            continue
+        got = "no-pdf-link"
+        for u in r["oa_pdfs"]:
+            try:
+                req = urllib.request.Request(u, headers={"User-Agent": WEB_UA, "Accept": "application/pdf,*/*"})
+                with urllib.request.urlopen(req, timeout=60) as f:
+                    data = f.read(40_000_000)
+                if data[:5] != b"%PDF-":
+                    got = "notpdf"
+                    continue
+                (pdfs / f"{r['id']}.pdf").write_bytes(data)
+                body = re.sub(r"[ \t]+", " ", "\n".join(pg.get_text() for pg in fitz.open(pdfs / f"{r['id']}.pdf"))).strip()
+                if len(body) < 3000:      # a cover page or a scan with no text layer
+                    got = "no-text"
+                    continue
+                out.write_text(f"# {r['title']}\n\n{'; '.join(r['authors'])} ({r['year']}). {r['venue']}. "
+                               f"{'https://doi.org/' + r['doi'] if r['doi'] else ''}\nOpenAlex {r['id']}; open copy from "
+                               f"{u}; license: {r['oa_license'] or 'not stated'}. Personal research use.\n\n"
+                               f"**Abstract:** {r['abstract']}\n\n---\n\n{body}")
+                got = "ok"
+                break
+            except Exception as e:
+                got = f"err:{type(e).__name__}:{getattr(e, 'code', '')}"
+            finally:
+                time.sleep(2)
+        res[got.split(":")[0] if got.startswith("err") else got] += 1
+        log.write(json.dumps({"id": r["id"], "res": got, "tried": len(r["oa_pdfs"])}) + "\n")
+        log.flush()
+    print(f"{slug} open copies this run: {dict(res)}; {len(list(text.glob('*.md')))} texts in {text}")
+
+
 def run(slug):
     conf = tomllib.loads((WS / slug / "lens.toml").read_text())
-    rows = mark(fold(pull(conf["openalex_authors"])), *holdings(), publisher_issns())
+    own = frozenset(f.stem for f in (RAW / slug / "fulltext").glob("*.md"))
+    rows = mark(fold(pull(conf["openalex_authors"])), *holdings(), publisher_issns(), own)
     out = RAW / slug
     out.mkdir(parents=True, exist_ok=True)
     (out / "works.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
@@ -199,11 +304,12 @@ def run(slug):
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3) or sys.argv[2:] not in ([], ["queue"], ["open"]):
         sys.exit(__doc__)
+    step = {"queue": queue, "open": fetch_open}.get((sys.argv[2:] or [""])[0], run)
     slugs = sorted(p.parent.name for p in WS.glob("*/lens.toml")) if sys.argv[1] == "all" else [sys.argv[1]]
     for s in slugs:
-        run(s)
+        step(s)
 
 
 if __name__ == "__main__":

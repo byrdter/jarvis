@@ -74,3 +74,16 @@ Grant proposals come from `grant-pipeline.py` (`new`, `run <slug> 01..04`, `chec
 contracts are in the workspace's `pipelines/grant/`; each proposal's folder is `grants/<slug>/`. Stage 02 won't
 run until Terry sets `approved: true` in `01-requirements.md` (`--unapproved` for trials). Nothing is submitted
 by the script; Terry submits through the funder's portal.
+
+## Research lenses: one scholar's papers (2026-12-20)
+
+A lens is built from one scholar's published work (`jarvis-brain/workspaces/lenses/START-HERE.md`; the scholars
+are named only in the brain). `lens-works.py <slug>` lists every work from OpenAlex and marks what we hold and
+how each missing one can be fetched. `lens-works.py <slug> queue` puts the library papers at the front of the
+EBSCO and publisher queues: one entry per journal, tagged `"lens": "<slug>"`, with the exact years
+(`"years": "1989,1991,2001-2003"`; both fetchers take lists now) and the surname (`"and": "AU <surname>"` for
+EBSCO, `"author": "<regex>"` for a publisher). The hourly job fetches them at its usual pace and caps; rerunning
+`queue` replaces that lens's entries. `lens-works.py <slug> open` downloads the free legal copies, one at a time,
+to `~/JARVIS-Research/open-pdfs/lenses/<slug>/` and writes text to `jarvis-brain/raw/research/lenses/<slug>/fulltext/`.
+Run `lens-works.py <slug>` again afterwards to refresh the held/missing marks. OpenAlex needs a key for cursor
+paging, so the script pages by number.

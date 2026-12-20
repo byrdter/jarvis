@@ -20,7 +20,8 @@ Guardrails (the library's publisher licenses ban systematic downloading):
 Config lives in ~/.config/jarvis/publishers.json, not in this public repo:
   {"openathens": "<library's OpenAthens domain, e.g. myuni.edu>",
    "queues": {"wiley": [{"issn": "0143-2095", "code": "SMJ", "journal": "Strategic Management Journal",
-                         "years": "2018-2026", "match": "optional regex on title+abstract"}],
+                         "years": "2018-2026", "match": "optional regex on title+abstract",
+                         "author": "optional regex on the author names"}],
               "tandf": [...]}}
 PDFs go to ~/JARVIS-Research/licensed-pdfs/<CODE>/, text to jarvis-brain/raw/research/journals/<CODE>/
 (the same places and manifest format as ebsco-fetch.py, whose extractor this reuses).
@@ -162,18 +163,19 @@ def get_pdf(pg, doi):
 def fetch_journal(pg, oa_domain, q, max_per_day=100, delay="20-40", dry_run=False, limit=0):
     """Returns "done" or "cap"; raises Blocked / SignedOut."""
     code, journal = q["code"], q["journal"]
-    y0, _, y1 = q.get("years", "2018-2026").partition("-")
     match = re.compile(q["match"], re.I) if q.get("match") else None
+    author = re.compile(q["author"], re.I) if q.get("author") else None
     out = ef.PDFROOT / code
     out.mkdir(parents=True, exist_ok=True)
     manifest = out / "manifest.jsonl"
     have = {json.loads(l)["doi"] for l in open(manifest)} if manifest.exists() else set()
     lo, hi = (float(x) for x in delay.split("-"))
     got, signed = 0, False
-    for year in range(int(y0), int(y1 or y0) + 1):
+    for year in ef.year_list(q.get("years", "2018-2026")):
         recs = [record(it, journal, code) for it in crossref(q["issn"], year)]
         todo = [r for r in recs if r["doi"] not in have and r["title"] and not SKIP_TITLE.search(r["title"])
-                and (not match or match.search(r["title"] + " " + r["abstract"]))]
+                and (not match or match.search(r["title"] + " " + r["abstract"]))
+                and (not author or author.search("; ".join(r["authors"])))]
         ef.log(f"{PUB['key']} {code} {year}: {len(recs)} in Crossref, {len(todo)} to fetch")
         for rec in todo:
             if dry_run:
