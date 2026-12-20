@@ -174,13 +174,14 @@ def mark(rows, pdf, meta, text, pubs, own=frozenset()):
                      "meta" if kb else "")
         if r["have"] in ("pdf", "text"):
             r["route"] = ""
-        elif r["oa_url"]:
-            r["route"] = "open"
-        elif any(i in EBSCO for i in r["issns"]):
+        # The library comes first where it reaches the journal: publishers refuse scripts on their "free" copies.
+        elif any(i in EBSCO for i in r["issns"]) and not (r["oa_url"] and EBSCO.get(r["issns"][0]) == "MISQ" and (r["year"] or 0) < 2010):
             code = next(EBSCO[i] for i in r["issns"] if i in EBSCO)
             r["route"] = "jstor" if code == "MISQ" and (r["year"] or 0) < 2010 else "ebsco"
         elif any(i in pubs for i in r["issns"]):
             r["route"] = next(pubs[i] for i in r["issns"] if i in pubs)
+        elif r["oa_url"]:
+            r["route"] = "open"
         else:
             r["route"] = "other"
     return rows
