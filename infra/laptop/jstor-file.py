@@ -7,6 +7,11 @@ journal folder under the same naming as the EBSCO fetcher, records it in the man
     python3 -P jstor-file.py page     # writes the click list (HTML) and prints its path
     python3 -P jstor-file.py file [folder ...]   # files whatever has arrived (default ~/Downloads); safe to rerun
 List: ~/.config/jarvis/misq-jstor.json (year, vol, iss, page, pages, section, title, authors, doi, jstor_id).
+
+Another list: add `--list <name>` (reads ~/.config/jarvis/<name>.json) to either command. Its papers can come from
+several journals and from publishers as well as JSTOR: each item also carries `code` and `journal`, and
+`jstor_id` is optional. A PDF with no JSTOR id is matched by the paper's title on its first two pages. These
+are filed like the fetchers do, in <CODE>/<year>/, and the click list goes to by-hand/<name>.html.
 """
 import importlib.util, json, re, shutil, sys
 from pathlib import Path
@@ -17,14 +22,43 @@ ef = importlib.util.module_from_spec(spec); spec.loader.exec_module(ef)
 LIST = Path.home() / ".config/jarvis/misq-jstor.json"
 CODE, DEST, JOURNAL = "MISQ", "TheoryPapers", "MIS Quarterly"
 DL = Path.home() / "Downloads"
+NAME = ""
+if "--list" in sys.argv:
+    i = sys.argv.index("--list")
+    NAME = sys.argv[i + 1]
+    del sys.argv[i:i + 2]
+    LIST = Path.home() / f".config/jarvis/{NAME}.json"
+
+
+def norm(t):
+    return re.sub(r"[^a-z0-9]", "", t.lower())
+
 
 def items():
     return json.loads(LIST.read_text())
 
 def target(r):
+    if NAME:
+        return ef.PDFROOT / r["code"] / str(r["year"]) / f"{r['vol']}-{r['iss']}_{r['page']}_{ef.slug(r['title'])}.pdf"
     return ef.PDFROOT / CODE / DEST / f"{r['year']}_{r['vol']}-{r['iss']}_{r['page']}_{ef.slug(r['title'])}.pdf"
 
+def link(r):
+    return f"https://www.jstor.org/stable/{r['jstor_id']}" if r.get("jstor_id") else f"https://doi.org/{r['doi']}"
+
+
 def page():
+    if NAME:
+        out = ef.PDFROOT / "by-hand" / f"{NAME}.html"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        rows = "".join(
+            f"<li{' class=done' if target(r).exists() else ''}><a href='{link(r)}' target='_blank'>{r['year']}: {r['title']}</a> "
+            f"<small>({r['journal']}; {'JSTOR' if r.get('jstor_id') else r.get('section', 'publisher site')})</small></li>" for r in items())
+        out.write_text("<!DOCTYPE html><meta charset=utf-8><title>Papers to download by hand</title>"
+                       "<style>body{font:17px system-ui;max-width:900px;margin:2em auto}li{margin:.5em 0}.done{opacity:.4;text-decoration:line-through}</style>"
+                       f"<h1>Papers to download by hand: {NAME}</h1><p>Open each link, download the PDF to Downloads, then tell JARVIS "
+                       "\"file the papers I downloaded\". Crossed-out ones are already filed.</p><ol>" + rows + "</ol>")
+        print(out)
+        return
     out = ef.PDFROOT / CODE / DEST / "jstor-to-download.html"
     rows = "".join(
         f"<li{' class=done' if target(r).exists() else ''}><a href='https://www.jstor.org/stable/{r['jstor_id']}' target='_blank'>"
@@ -44,7 +78,49 @@ def stable_id(pdf):
     return m and m.group(1)
 
 
+def file_list():
+    """--list: papers from several journals, matched by JSTOR id or by title on the PDF's first two pages."""
+    import fitz
+    folders = [Path(a).expanduser() for a in sys.argv[2:]] or [DL]
+    texts = {}
+    for d in folders:
+        for pdf in d.glob("*.pdf"):
+            try:
+                doc = fitz.open(pdf)
+                texts[pdf] = "".join(doc[i].get_text() for i in range(min(2, len(doc))))
+            except Exception:
+                pass
+    n, codes = 0, set()
+    for r in items():
+        key = f"jstor:{r['jstor_id']}" if r.get("jstor_id") else f"hand:{r['doi']}"
+        man = ef.PDFROOT / r["code"] / "manifest.jsonl"
+        have = {json.loads(l).get("ebsco_id") for l in open(man)} if man.exists() else set()
+        if key in have or target(r).exists():
+            continue
+        want = norm(r["title"])[:45]
+        src = next((p for p, t in texts.items() if (r.get("jstor_id") and f"stable/{r['jstor_id']}" in t) or want in norm(t)), None)
+        if not src:
+            continue
+        if src.read_bytes()[:5] != b"%PDF-":
+            print("not a PDF, skipped:", src); continue
+        f = target(r); f.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(src), f); texts.pop(src)
+        rec = {"ebsco_id": key, "doi": r["doi"], "journal": r["journal"], "code": r["code"], "date": f"{r['year']}0101",
+               "volume": str(r["vol"]), "issue": str(r["iss"]), "pages": r.get("pages") or r["page"], "doc_type": "Article",
+               "title": r["title"], "authors": r.get("authors", []), "abstract": "", "subjects": [],
+               "via": "JSTOR" if r.get("jstor_id") else "by hand", "status": "ok", "file": str(f.relative_to(ef.PDFROOT))}
+        with open(man, "a") as m:
+            m.write(json.dumps(rec) + "\n")
+        n += 1; codes.add(r["code"]); print("filed", f.name)
+    print(f"{n} filed now; {sum(not target(r).exists() for r in items())} still to download")
+    for c in sorted(codes):
+        ef.extract(c)
+    page()
+
+
 def file():
+    if NAME:
+        return file_list()
     folders = [Path(a).expanduser() for a in sys.argv[2:]] or [DL]
     found = {}
     for d in folders:

@@ -24,6 +24,8 @@ Research Policy, SMR and CMR only link out to publisher sites; JSIS and MISQE ar
 
 **JSTOR, by hand (2026-12-19):** JSTOR's terms forbid scripted downloads and it puts CAPTCHAs on PDFs, so nothing here downloads from it. `jstor-file.py page` writes a click list (`MISQ/TheoryPapers/jstor-to-download.html`, from `~/.config/jarvis/misq-jstor.json`: the 24 pre-2010 MISQ theory papers and essays, with JSTOR ids from Crossref's 10.2307 DOIs). Terry signs in to JSTOR through the library and clicks Download on each; `jstor-file.py file` finds the PDFs in ~/Downloads by the "Stable URL" on JSTOR's cover page (JSTOR names files Author-Title-Year.pdf), moves them into the folder, adds it to the manifest (`via: JSTOR`) and extracts the text.
 
+**Other papers by hand (2026-12-20):** `jstor-file.py page --list <name>` and `file --list <name>` do the same for a list in `~/.config/jarvis/<name>.json` whose papers come from several journals and from publisher sites as well as JSTOR (each item carries `code` and `journal`; `jstor_id` is optional). A PDF without a JSTOR id is matched by the paper's title on its first two pages. The click list goes to `licensed-pdfs/by-hand/<name>.html`; PDFs are filed in `<CODE>/<year>/` like the fetchers'. First list: `acap-by-hand` (14 absorptive capacity measurement papers that no fetcher reaches).
+
 **Publisher journals (2026-12-14):** `infra/laptop/publisher-fetch.py` gets journals straight from the publisher in
 the same window: Wiley (SMJ, JMS, ISJ, SEJ, JPIM) and Taylor & Francis (JMIS, EJIS). The library's OpenAthens
 sign-in carries over, so there's no second sign-in. Crossref lists the articles; the publisher serves only each article
