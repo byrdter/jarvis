@@ -21,8 +21,13 @@ Out: `jarvis-brain/raw/research/lenses/<slug>/works.jsonl` and a readable `WORKS
     lens-works.py <slug|all> open     download the free legal copies (one at a time, 2 s apart) and put their
                                       text in raw/research/lenses/<slug>/fulltext/<openalex id>.md
 
+    lens-works.py <slug|all> browser  the free copies that refuse a script, through the dedicated Chrome window
+                                      (ebsco-fetch.py's, port 9333), 8-15 s apart; a site that shows a challenge
+                                      page is left alone, never worked around
+
 lens.toml may add `ebsco_extra = [{code = "HBR", years = "1997,1998"}]` for journal-years OpenAlex files under
 another name. Conference abstracts, book reviews, datasets and non-English reprints are never fetched."""
+import base64
 import json
 import re
 import sys
@@ -121,6 +126,8 @@ def row(w):
             "oa_url": oa.get("pdf_url") or oa.get("landing_page_url") or "",
             "oa_pdfs": list(dict.fromkeys(l["pdf_url"] for l in [oa] + (w.get("locations") or [])
                                           if l.get("is_oa") and l.get("pdf_url"))),
+            "oa_pages": list(dict.fromkeys(l["landing_page_url"] for l in [oa] + (w.get("locations") or [])
+                                           if l.get("is_oa") and l.get("landing_page_url"))),
             "oa_license": oa.get("license") or "", "abstract": abstract(w.get("abstract_inverted_index"))}
 
 
@@ -153,6 +160,7 @@ def fold(rows):
         if not best["oa_url"]:
             best["oa_url"] = next((r["oa_url"] for r in g if r["oa_url"]), "")
         best["oa_pdfs"] = list(dict.fromkeys(u for r in g for u in r["oa_pdfs"]))
+        best["oa_pages"] = list(dict.fromkeys(u for r in g for u in r["oa_pages"]))
         if not best["abstract"]:
             best["abstract"] = next((r["abstract"] for r in g if r["abstract"]), "")
         out.append(best)
@@ -251,45 +259,157 @@ def queue(slug):
           f"{sum(len(v) for v in by.values())} journal-years")
 
 
+def keep(slug, r, data, u):
+    """Save a PDF and its text. Returns "ok", "notpdf" or "no-text" (a cover page, or a scan with no text layer)."""
+    import pymupdf
+    if data[:5] != b"%PDF-":
+        return "notpdf"
+    pdf = OPEN_PDFS / slug / f"{r['id']}.pdf"
+    pdf.parent.mkdir(parents=True, exist_ok=True)
+    pdf.write_bytes(data)
+    body = re.sub(r"[ \t]+", " ", "\n".join(pg.get_text() for pg in pymupdf.open(pdf))).strip()
+    if len(body) < 3000:
+        return "no-text"
+    out = RAW / slug / "fulltext" / f"{r['id']}.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(f"# {r['title']}\n\n{'; '.join(r['authors'])} ({r['year']}). {r['venue']}. "
+                   f"{'https://doi.org/' + r['doi'] if r['doi'] else ''}\nOpenAlex {r['id']}; open copy from "
+                   f"{u}; license: {r['oa_license'] or 'not stated'}. Personal research use.\n\n"
+                   f"**Abstract:** {r['abstract']}\n\n---\n\n{body}")
+    return "ok"
+
+
+def todo_open(slug):
+    return [r for r in works(slug) if r["route"] == "open" and wanted(r)
+            and not (RAW / slug / "fulltext" / f"{r['id']}.md").exists()]
+
+
 def fetch_open(slug):
-    import fitz  # PyMuPDF
-    pdfs, text = OPEN_PDFS / slug, RAW / slug / "fulltext"
-    pdfs.mkdir(parents=True, exist_ok=True)
-    text.mkdir(parents=True, exist_ok=True)
     log = (RAW / slug / "open-log.jsonl").open("a")
     res = Counter()
-    for r in works(slug):
-        out = text / f"{r['id']}.md"
-        if r["route"] != "open" or not wanted(r) or out.exists():
-            continue
+    for r in todo_open(slug):
         got = "no-pdf-link"
         for u in r["oa_pdfs"]:
             try:
                 req = urllib.request.Request(u, headers={"User-Agent": WEB_UA, "Accept": "application/pdf,*/*"})
                 with urllib.request.urlopen(req, timeout=60) as f:
-                    data = f.read(40_000_000)
-                if data[:5] != b"%PDF-":
-                    got = "notpdf"
-                    continue
-                (pdfs / f"{r['id']}.pdf").write_bytes(data)
-                body = re.sub(r"[ \t]+", " ", "\n".join(pg.get_text() for pg in fitz.open(pdfs / f"{r['id']}.pdf"))).strip()
-                if len(body) < 3000:      # a cover page or a scan with no text layer
-                    got = "no-text"
-                    continue
-                out.write_text(f"# {r['title']}\n\n{'; '.join(r['authors'])} ({r['year']}). {r['venue']}. "
-                               f"{'https://doi.org/' + r['doi'] if r['doi'] else ''}\nOpenAlex {r['id']}; open copy from "
-                               f"{u}; license: {r['oa_license'] or 'not stated'}. Personal research use.\n\n"
-                               f"**Abstract:** {r['abstract']}\n\n---\n\n{body}")
-                got = "ok"
-                break
+                    got = keep(slug, r, f.read(40_000_000), u)
+                if got == "ok":
+                    break
             except Exception as e:
                 got = f"err:{type(e).__name__}:{getattr(e, 'code', '')}"
             finally:
                 time.sleep(2)
-        res[got.split(":")[0] if got.startswith("err") else got] += 1
+        res[got.split(":")[0]] += 1
         log.write(json.dumps({"id": r["id"], "res": got, "tried": len(r["oa_pdfs"])}) + "\n")
         log.flush()
-    print(f"{slug} open copies this run: {dict(res)}; {len(list(text.glob('*.md')))} texts in {text}")
+    print(f"{slug} open copies this run: {dict(res)}; {len(list((RAW / slug / 'fulltext').glob('*.md')))} texts")
+
+
+CHALLENGE = re.compile(r"just a moment|verify you are human|unusual (traffic|activity)|are you a robot|captcha", re.I)
+# The PDF a page itself offers its readers: the citation_pdf_url tag first, then an obvious PDF link.
+PDF_LINKS = """() => {
+  const out = [], m = document.querySelector('meta[name="citation_pdf_url"]');
+  if (m && m.content) out.push(m.content);
+  for (const a of document.querySelectorAll('a[href*="/doi/pdf/"], a[href*="/doi/epdf/"], a[href$=".pdf"], a[href*=".pdf?"], a[href*="/download"]'))
+    out.push(a.href.replace('/doi/epdf/', '/doi/pdf/'));
+  return [...new Set(out)].slice(0, 4);
+}"""
+
+
+IN_PAGE = """async (u) => {
+  const r = await fetch(u, {credentials: 'include'});
+  const b = new Uint8Array(await r.arrayBuffer());
+  let s = '';
+  for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768));
+  return {status: r.status, b64: btoa(s)};
+}"""
+
+
+def fetch_browser(slug, limit=0):
+    """The free copies that refuse a script, through the dedicated Chrome window, the way a reader gets them:
+    open the paper's page, take the PDF the page itself offers, fetch it in the same session. Human pace
+    (8-15 s between papers). A site that shows a challenge page, or refuses three times running, is left
+    alone for the rest of the run; nothing here tries to get past a challenge."""
+    import importlib.util
+    import random
+    from playwright.sync_api import sync_playwright
+    spec = importlib.util.spec_from_file_location("ebsco_fetch", Path(__file__).resolve().parent / "ebsco-fetch.py")
+    ef = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ef)
+    if not ef.chrome_up():
+        sys.exit("The library Chrome window isn't running. Run: ebsco-fetch.py open")
+    ef.ensure_tab()
+    log = (RAW / slug / "open-log.jsonl").open("a")
+    res, refused, off = Counter(), Counter(), set()
+    host = lambda u: urllib.parse.urlparse(u).netloc
+
+    def pdf_from(pg, u):
+        """(status, bytes): the PDF behind one page, or why not."""
+        if host(u) in off:
+            return "site-off", b""
+        if re.search(r"\.pdf($|\?)|/pdf/|viewcontent\.cgi|/bitstream/", u):   # a file, not a page: no navigation
+            links, ref = [u], None
+        else:
+            r0 = pg.goto(u, wait_until="domcontentloaded", timeout=45000)
+            pg.wait_for_timeout(random.uniform(3000, 5000))
+            h = host(pg.url)
+            if h in off:
+                return "site-off", b""
+            if CHALLENGE.search(pg.title()) or CHALLENGE.search(pg.inner_text("body")[:2000]):
+                off.add(h)
+                return "challenge", b""
+            if r0 and r0.status in (401, 403, 429):
+                refused[h] += 1
+                if refused[h] >= 3:
+                    off.add(h)
+                return f"refused:{r0.status}", b""
+            links, ref = pg.evaluate(PDF_LINKS), pg.url
+            if not links:
+                return "no-pdf-on-page", b""
+        got = "notpdf"
+        for link in links[:2]:
+            if host(link) in off:
+                continue
+            if ref and host(link) == host(ref):    # the page's own browser fetches it, as a click would
+                d = pg.evaluate(IN_PAGE, link)
+                status, data, final = d["status"], base64.b64decode(d["b64"]), link
+            else:
+                resp = pg.request.get(link, headers={"referer": ref} if ref else {}, timeout=60000)
+                status, data, final = resp.status, resp.body(), resp.url
+            if data[:5] == b"%PDF-":
+                return "ok", data
+            if CHALLENGE.search(data[:4000].decode("latin-1")):
+                off.add(host(final))
+                return "challenge", b""
+            got = f"refused:{status}" if status in (401, 403, 429) else "notpdf"
+            time.sleep(random.uniform(2, 4))
+        return got, b""
+
+    with sync_playwright() as p:
+        pg = p.chromium.connect_over_cdp(f"http://localhost:{ef.PORT}").contexts[0].new_page()
+        for r in todo_open(slug)[:limit or None]:
+            # Repository and working-paper pages first, then the publisher's page, then bare file links.
+            urls = r.get("oa_pages", []) + ([r["oa_url"]] if r["oa_url"] else []) + r["oa_pdfs"]
+            got, used = "no-link", ""
+            for u in list(dict.fromkeys(urls))[:4]:
+                try:
+                    used = u
+                    got, data = pdf_from(pg, u)
+                    if got == "ok":
+                        got = keep(slug, r, data, u)
+                    if got == "ok":
+                        break
+                except Exception as e:
+                    got = f"err:{type(e).__name__}"
+                time.sleep(random.uniform(3, 6))
+            res[got.split(":")[0]] += 1
+            log.write(json.dumps({"id": r["id"], "res": got, "via": "browser", "url": used}) + "\n")
+            log.flush()
+            time.sleep(random.uniform(8, 15))
+        pg.close()
+    print(f"{slug} through the browser: {dict(res)}; sites left alone: {sorted(off) or 'none'}; "
+          f"{len(list((RAW / slug / 'fulltext').glob('*.md')))} texts")
 
 
 def run(slug):
@@ -305,9 +425,9 @@ def run(slug):
 
 
 def main():
-    if len(sys.argv) not in (2, 3) or sys.argv[2:] not in ([], ["queue"], ["open"]):
+    if len(sys.argv) not in (2, 3) or sys.argv[2:] not in ([], ["queue"], ["open"], ["browser"]):
         sys.exit(__doc__)
-    step = {"queue": queue, "open": fetch_open}.get((sys.argv[2:] or [""])[0], run)
+    step = {"queue": queue, "open": fetch_open, "browser": fetch_browser}.get((sys.argv[2:] or [""])[0], run)
     slugs = sorted(p.parent.name for p in WS.glob("*/lens.toml")) if sys.argv[1] == "all" else [sys.argv[1]]
     for s in slugs:
         step(s)

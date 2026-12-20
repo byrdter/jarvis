@@ -85,5 +85,8 @@ EBSCO and publisher queues: one entry per journal, tagged `"lens": "<slug>"`, wi
 EBSCO, `"author": "<regex>"` for a publisher). The hourly job fetches them at its usual pace and caps; rerunning
 `queue` replaces that lens's entries. `lens-works.py <slug> open` downloads the free legal copies, one at a time,
 to `~/JARVIS-Research/open-pdfs/lenses/<slug>/` and writes text to `jarvis-brain/raw/research/lenses/<slug>/fulltext/`.
-Run `lens-works.py <slug>` again afterwards to refresh the held/missing marks. OpenAlex needs a key for cursor
+Many sites refuse a script for their free copies, so `lens-works.py <slug> browser` gets the rest through the
+dedicated Chrome window: it opens the paper's page, takes the PDF the page itself offers (its `citation_pdf_url`
+tag), and has the page fetch it, 8-15 s between papers. A site that shows a challenge page (SSRN and SAGE do) is
+left alone for the rest of the run. Run `lens-works.py <slug>` again afterwards to refresh the held/missing marks. OpenAlex needs a key for cursor
 paging, so the script pages by number.
