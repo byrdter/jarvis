@@ -48,12 +48,18 @@ def link(r):
     return r.get("url") or f"https://doi.org/{r['doi']}"
 
 
+def filed():
+    man = ef.PDFROOT / CODE / "manifest.jsonl"
+    return {json.loads(l).get("ebsco_id") for l in open(man)} if man.exists() else set()
+
+
 def page():
+    done = filed()
     if NAME:
         out = ef.PDFROOT / "by-hand" / f"{NAME}.html"
         out.parent.mkdir(parents=True, exist_ok=True)
         rows = "".join(
-            f"<li{' class=done' if target(r).exists() else ''}><a href='{link(r)}' target='_blank'>{r['year']}: {r['title']}</a> "
+            f"<li{' class=done' if 'jstor:' + r['jstor_id'] in done else ''}><a href='{link(r)}' target='_blank'>{r['year']}: {r['title']}</a> "
             f"<small>({r['journal']}; {'JSTOR' if r.get('jstor_id') else r.get('section') or ('JSTOR search' if 'jstor.org' in r.get('url', '') else 'publisher site')})</small></li>" for r in items())
         out.write_text("<!DOCTYPE html><meta charset=utf-8><title>Papers to download by hand</title>"
                        "<style>body{font:17px system-ui;max-width:900px;margin:2em auto}li{margin:.5em 0}.done{opacity:.4;text-decoration:line-through}</style>"
@@ -63,7 +69,7 @@ def page():
         return
     out = ef.PDFROOT / CODE / DEST / "jstor-to-download.html"
     rows = "".join(
-        f"<li{' class=done' if target(r).exists() else ''}><a href='https://www.jstor.org/stable/{r['jstor_id']}' target='_blank'>"
+        f"<li{' class=done' if 'jstor:' + r['jstor_id'] in done else ''}><a href='https://www.jstor.org/stable/{r['jstor_id']}' target='_blank'>"
         f"{r['year']}: {r['title']}</a> <small>({r['section']})</small></li>" for r in items())
     out.write_text("<!DOCTYPE html><meta charset=utf-8><title>MISQ papers to download from JSTOR</title>"
                    "<style>body{font:17px system-ui;max-width:900px;margin:2em auto}li{margin:.5em 0}.done{opacity:.4;text-decoration:line-through}</style>"
@@ -149,7 +155,8 @@ def file():
         with open(man, "a") as m:
             m.write(json.dumps(rec) + "\n")
         n += 1; print("filed", f.name)
-    left = sum(not target(r).exists() for r in items())
+    have = filed()
+    left = sum(f"jstor:{r['jstor_id']}" not in have for r in items())
     print(f"{n} filed now; {left} still to download")
     if n:
         ef.extract(CODE)
