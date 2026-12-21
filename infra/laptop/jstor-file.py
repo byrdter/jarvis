@@ -10,7 +10,7 @@ List: ~/.config/jarvis/misq-jstor.json (year, vol, iss, page, pages, section, ti
 
 Another list: add `--list <name>` (reads ~/.config/jarvis/<name>.json) to either command. Its papers can come from
 several journals and from publishers as well as JSTOR: each item also carries `code` and `journal`, and
-`jstor_id` is optional. A PDF with no JSTOR id is matched by the paper's title on its first two pages. These
+`jstor_id` is optional, and `url` overrides the DOI link (for example a JSTOR title search when the id is unknown). A PDF with no JSTOR id is matched by the paper's title on its first two pages. These
 are filed like the fetchers do, in <CODE>/<year>/, and the click list goes to by-hand/<name>.html.
 """
 import importlib.util, json, re, shutil, sys
@@ -43,7 +43,9 @@ def target(r):
     return ef.PDFROOT / CODE / DEST / f"{r['year']}_{r['vol']}-{r['iss']}_{r['page']}_{ef.slug(r['title'])}.pdf"
 
 def link(r):
-    return f"https://www.jstor.org/stable/{r['jstor_id']}" if r.get("jstor_id") else f"https://doi.org/{r['doi']}"
+    if r.get("jstor_id"):
+        return f"https://www.jstor.org/stable/{r['jstor_id']}"
+    return r.get("url") or f"https://doi.org/{r['doi']}"
 
 
 def page():
@@ -52,7 +54,7 @@ def page():
         out.parent.mkdir(parents=True, exist_ok=True)
         rows = "".join(
             f"<li{' class=done' if target(r).exists() else ''}><a href='{link(r)}' target='_blank'>{r['year']}: {r['title']}</a> "
-            f"<small>({r['journal']}; {'JSTOR' if r.get('jstor_id') else r.get('section', 'publisher site')})</small></li>" for r in items())
+            f"<small>({r['journal']}; {'JSTOR' if r.get('jstor_id') else r.get('section') or ('JSTOR search' if 'jstor.org' in r.get('url', '') else 'publisher site')})</small></li>" for r in items())
         out.write_text("<!DOCTYPE html><meta charset=utf-8><title>Papers to download by hand</title>"
                        "<style>body{font:17px system-ui;max-width:900px;margin:2em auto}li{margin:.5em 0}.done{opacity:.4;text-decoration:line-through}</style>"
                        f"<h1>Papers to download by hand: {NAME}</h1><p>Open each link, download the PDF to Downloads, then tell JARVIS "
