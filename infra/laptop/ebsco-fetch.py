@@ -97,6 +97,29 @@ def signed_in(pg):
     return True
 
 
+def try_sign_in(pg):
+    """An expired session usually needs one click and no password: the library's single sign-on is still good, so
+    "Sign in to your institution" at the top of the page signs the window back in. Click it once (Terry's OK,
+    2026-12-22). Never types anything: if a password or code field shows up, leave it for Terry."""
+    try:
+        link = pg.get_by_text(re.compile(r"sign in to your institution|institutional sign.?in", re.I)).first
+        if not link.count():
+            tops = [t.strip() for t in pg.locator("header a, header button, [role=banner] a, [role=banner] button").all_inner_texts() if t.strip()]
+            log(f"sign-in: no 'Sign in to your institution' link found; top of page offers: {tops[:12]}")
+            return False
+        link.click(timeout=10000)
+        pg.wait_for_timeout(15000)
+        if pg.locator("input[type=password]:visible, input[autocomplete=one-time-code]:visible").count():
+            log(f"sign-in: the library asked for a password or code at {pg.url[:80]}; left for Terry")
+            return False
+    except Exception as e:
+        log(f"sign-in: click failed ({str(e)[:120]})")
+        return False
+    ok = signed_in(pg)
+    log("sign-in: one click signed the window back in" if ok else f"sign-in: clicked, still not signed in (now at {pg.url[:80]})")
+    return ok
+
+
 def cmd_open(_):
     if not chrome_up():
         PROFILE.mkdir(parents=True, exist_ok=True)
@@ -355,7 +378,7 @@ def cmd_run_queue(a):
     with sync_playwright() as p:
         pg = page(p)
         expired = "Library downloads are paused: the library sign-in in the EBSCO window has expired. Click \"Sign in to your institution\" there; the next hourly run picks up."
-        if not signed_in(pg):
+        if not signed_in(pg) and not try_sign_in(pg):
             return notify_once(expired)
         notify_once(expired, clear=True)  # signed in again: a second expiry the same day alerts again
         try:
