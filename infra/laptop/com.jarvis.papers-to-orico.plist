@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>Label</key><string>com.jarvis.papers-to-orico</string>
-  <!-- Every hour at :40: move downloaded journal PDFs off the laptop onto ORICO, once they are 3 h old (so text extraction and the hourly Drive copy have run). Manifests and ledgers stay on the laptop; the downloaders read them to skip what they have. rclone runs directly (no shell) so Full Disk Access can be granted to rclone alone; macOS blocks launchd jobs from external drives otherwise. If ORICO is unplugged the move fails (no one can create /Volumes/ORICO) and the PDFs wait on the laptop. -->
+  <!-- Every hour at :40: move downloaded journal PDFs off the laptop onto ORICO, once they are 3 h old (so text extraction and the hourly Drive copy have run). Manifests, ledgers and the by-hand click lists (*.html) stay on the laptop; the downloaders read them to skip what they have. rclone runs directly (no shell) so Full Disk Access can be granted to rclone alone; macOS blocks launchd jobs from external drives otherwise. If ORICO is unplugged the move fails (no one can create /Volumes/ORICO) and the PDFs wait on the laptop. -->
   <key>ProgramArguments</key>
   <array>
     <string>__HOME__/.local/share/jarvis/bin/rclone</string>
@@ -14,6 +14,7 @@
     <string>--exclude</string><string>*.json</string>
     <string>--exclude</string><string>*.jsonl</string>
     <string>--exclude</string><string>.*</string>
+    <string>--exclude</string><string>*.html</string>
     <string>--log-level</string><string>INFO</string>
     <string>--log-file</string><string>__HOME__/Library/Logs/jarvis-com.jarvis.papers-to-orico.log</string>
   </array>
