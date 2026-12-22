@@ -48,9 +48,18 @@ def link(r):
     return r.get("url") or f"https://doi.org/{r['doi']}"
 
 
+def key(r):
+    return f"jstor:{r['jstor_id']}" if r.get("jstor_id") else f"hand:{r.get('doi') or norm(r['title'])[:60]}"
+
+
 def filed():
-    man = ef.PDFROOT / CODE / "manifest.jsonl"
-    return {json.loads(l).get("ebsco_id") for l in open(man)} if man.exists() else set()
+    """Manifest keys already filed; for a --list, across every journal code its items name."""
+    out = set()
+    for code in ({r["code"] for r in items()} if NAME else {CODE}):
+        man = ef.PDFROOT / code / "manifest.jsonl"
+        if man.exists():
+            out |= {json.loads(l).get("ebsco_id") for l in open(man)}
+    return out
 
 
 def page():
@@ -59,7 +68,7 @@ def page():
         out = ef.PDFROOT / "by-hand" / f"{NAME}.html"
         out.parent.mkdir(parents=True, exist_ok=True)
         rows = "".join(
-            f"<li{' class=done' if 'jstor:' + r['jstor_id'] in done else ''}><a href='{link(r)}' target='_blank'>{r['year']}: {r['title']}</a> "
+            f"<li{' class=done' if key(r) in done else ''}><a href='{link(r)}' target='_blank'>{r['year']}: {r['title']}</a> "
             f"<small>({r['journal']}; {'JSTOR' if r.get('jstor_id') else r.get('section') or ('JSTOR search' if 'jstor.org' in r.get('url', '') else 'publisher site')})</small></li>" for r in items())
         out.write_text("<!DOCTYPE html><meta charset=utf-8><title>Papers to download by hand</title>"
                        "<style>body{font:17px system-ui;max-width:900px;margin:2em auto}li{margin:.5em 0}.done{opacity:.4;text-decoration:line-through}</style>"
@@ -100,10 +109,10 @@ def file_list():
                 pass
     n, codes = 0, set()
     for r in items():
-        key = f"jstor:{r['jstor_id']}" if r.get("jstor_id") else f"hand:{r['doi']}"
+        k = key(r)
         man = ef.PDFROOT / r["code"] / "manifest.jsonl"
         have = {json.loads(l).get("ebsco_id") for l in open(man)} if man.exists() else set()
-        if key in have or target(r).exists():
+        if k in have or target(r).exists():
             continue
         want = norm(r["title"])[:45]
         src = next((p for p, t in texts.items() if (r.get("jstor_id") and f"stable/{r['jstor_id']}" in t) or want in norm(t)), None)
@@ -113,14 +122,15 @@ def file_list():
             print("not a PDF, skipped:", src); continue
         f = target(r); f.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(src), f); texts.pop(src)
-        rec = {"ebsco_id": key, "doi": r["doi"], "journal": r["journal"], "code": r["code"], "date": f"{r['year']}0101",
+        rec = {"ebsco_id": k, "doi": r["doi"], "journal": r["journal"], "code": r["code"], "date": f"{r['year']}0101",
                "volume": str(r["vol"]), "issue": str(r["iss"]), "pages": r.get("pages") or r["page"], "doc_type": "Article",
                "title": r["title"], "authors": r.get("authors", []), "abstract": "", "subjects": [],
                "via": "JSTOR" if r.get("jstor_id") else "by hand", "status": "ok", "file": str(f.relative_to(ef.PDFROOT))}
         with open(man, "a") as m:
             m.write(json.dumps(rec) + "\n")
         n += 1; codes.add(r["code"]); print("filed", f.name)
-    print(f"{n} filed now; {sum(not target(r).exists() for r in items())} still to download")
+    done = filed()
+    print(f"{n} filed now; {sum(key(r) not in done for r in items())} still to download")
     for c in sorted(codes):
         ef.extract(c)
     page()
@@ -140,15 +150,15 @@ def file():
     have = {json.loads(l).get("ebsco_id") for l in open(man)} if man.exists() else set()
     n = 0
     for r in items():
-        key = f"jstor:{r['jstor_id']}"
+        k = key(r)
         src = found.get(r["jstor_id"])
-        if key in have or not src:
+        if k in have or not src:
             continue
         if src.read_bytes()[:5] != b"%PDF-":
             print("not a PDF, skipped:", src); continue
         f = target(r); f.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(src), f)
-        rec = {"ebsco_id": key, "doi": r["doi"], "journal": JOURNAL, "code": CODE, "date": f"{r['year']}0101",
+        rec = {"ebsco_id": k, "doi": r["doi"], "journal": JOURNAL, "code": CODE, "date": f"{r['year']}0101",
                "volume": str(r["vol"]), "issue": str(r["iss"]), "pages": r.get("pages") or r["page"], "doc_type": r["section"],
                "title": r["title"], "authors": r.get("authors", []), "abstract": "", "subjects": [], "via": "JSTOR",
                "status": "ok", "file": str(f.relative_to(ef.PDFROOT))}
