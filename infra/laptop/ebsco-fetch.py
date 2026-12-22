@@ -86,7 +86,15 @@ def page(p):
 def signed_in(pg):
     pg.goto(f"{BASE}/c/{opid()}/search", wait_until="domcontentloaded")
     pg.wait_for_timeout(3000)
-    return "Welcome, Guest" not in pg.inner_text("body")
+    if "Welcome, Guest" in pg.inner_text("body"):
+        return False
+    # The page can still show the library's name after the session has expired, while every search is refused
+    # (401). So ask for one result: only a search that works counts as signed in.
+    try:
+        search(pg, "JN \"MIS Quarterly\" AND DT 2020*", "buh", 0, count=1)
+    except Blocked:
+        return False
+    return True
 
 
 def cmd_open(_):
@@ -107,14 +115,16 @@ def cmd_status(_):
     return ok
 
 
-def search(pg, q, db, offset):
+def search(pg, q, db, offset, count=50):
     body = {"advancedSearchStrategy": "NONE", "query": q, "autoCorrect": False, "profileIdentifier": opid(),
             "expanders": [], "filters": [{"id": "FT1", "values": ["true"]}, {"id": "databases", "values": [db], "type": "FACET"}],
             "searchMode": "all", "sort": "relevance", "isNovelistEnabled": False, "includePlacards": False,
-            "offset": offset, "count": 50, "highlightTag": "mark", "userDirectAction": True}
+            "offset": offset, "count": count, "highlightTag": "mark", "userDirectAction": True}
     r = pg.request.post(f"{BASE}/api/search/v1/search?applyAllLimiters=true&includeSavedItems=false"
                         "&excludeLinkValidation=true&includeHbrRestrictedLinks=true&useV3CoverArt=true",
                         data=json.dumps(body), headers=HEADERS)
+    if r.status in (401, 403):
+        raise Blocked(f"EBSCO refused the search ({r.status}): the library sign-in has expired")
     if not r.ok:
         sys.exit(f"Search failed ({r.status}): {r.text()[:200]}")
     return r.json()["search"]
@@ -288,9 +298,12 @@ def log(msg):
         fh.write(line + "\n")
 
 
-def notify_once(msg):
-    """Telegram via the server's bot (the token lives only there), at most once a day per message kind."""
+def notify_once(msg, clear=False):
+    """Telegram via the server's bot (the token lives only there), at most once a day per message kind.
+    clear=True sends nothing: it forgets that this message went out today."""
     flag = LOG.parent / f"ebsco-notified-{datetime.date.today()}-{hashlib.sha1(msg.encode()).hexdigest()[:8]}"
+    if clear:
+        return flag.unlink(missing_ok=True)
     if flag.exists():
         return
     py = "import sys; sys.path.insert(0, '/root/bin/jarvis-jobs'); sys.path.insert(0, __import__('os').path.expanduser('~/bin/jarvis-jobs')); import jarvis_jobs; jarvis_jobs.tg_send(sys.stdin.read())"
@@ -341,8 +354,10 @@ def cmd_run_queue(a):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
         pg = page(p)
+        expired = "Library downloads are paused: the library sign-in in the EBSCO window has expired. Click \"Sign in to your institution\" there; the next hourly run picks up."
         if not signed_in(pg):
-            return notify_once("Library downloads are paused: the library sign-in in the EBSCO window has expired. Click \"Sign in to your institution\" there; the next hourly run picks up.")
+            return notify_once(expired)
+        notify_once(expired, clear=True)  # signed in again: a second expiry the same day alerts again
         try:
             for q in queue:
                 if q.get("author"):

@@ -99,3 +99,5 @@ left alone for the rest of the run. Run `lens-works.py <slug>` again afterwards 
 paging, so the script pages by number.
 
 **Lens papers by hand (2026-12-21):** for the core papers no fetcher reaches, each lens has a click list `~/.config/jarvis/lens-<slug>.json` (items filed under code `LENS/<slug>`, most cited first). `jstor-file.py page --list lens-<slug>` writes `licensed-pdfs/by-hand/lens-<slug>.html`; after Terry downloads, `jstor-file.py file --list lens-<slug>` files them and `lens-works.py <slug>` then counts them as held (matched by DOI).
+
+**Sign-in check (2026-12-22):** `ebsco-fetch.py status` and the hourly run now count the window as signed in only if a one-result search works. Before, an expired session still showed the library's name, searches came back 401, the run exited without a message and skipped text extraction. A refused search now sends the usual "sign-in has expired" alert, and the alert can repeat if the session expires twice in a day.
