@@ -10,6 +10,11 @@ the cards; this script only says what to read and where to write, and checks the
   lens-moves.py <slug> status           counts: held, held back for the test, cards written, still to do
   lens-moves.py <slug> check            cards that miss a required heading or have no page/section pointers
                                         (a `## Skipped` card is fine as it is)
+  lens-moves.py <slug> talk-todo        transcripts without a talk note, longest first, as JSON lines:
+                                        id, title, channel, minutes, words, url, text, note
+  lens-moves.py <slug> talk-status      counts: transcripts, notes written, still to do
+  lens-moves.py <slug> talk-check       notes that miss a heading, or whose anchors ("exact words") are not
+                                        in the transcript (template: workspaces/lenses/TALK-NOTE.md)
 
 Left out of `todo`: works listed under `holdout` in lens.toml (kept unseen for the stage 5 test), works
 under `moves_skip`, and texts shorter than 6,000 characters (letters, one-page notes).
@@ -83,10 +88,63 @@ def rows(slug):
     return sorted(out, key=lambda r: -r["cited_by"])
 
 
+TALK_HEADS = ["## Ground covered", "## How they pick problems", "## How they judge evidence",
+              "## Working habits", "## Doubts, changes of mind, disagreements", "## Our reading"]
+
+
+def flat(s):
+    """Lowercase letters and digits only, so line wraps, curly quotes and punctuation do not break a match."""
+    return re.sub(r"[^a-z0-9]+", " ", s.lower()).strip()
+
+
+def talks(slug):
+    meta = {}
+    f = lw.RAW / slug / "talks.jsonl"
+    for line in f.open() if f.exists() else []:
+        r = json.loads(line)
+        meta[r["id"]] = r
+    out = []
+    for t in sorted((lw.RAW / slug / "talks").glob("*.md")):
+        r = dict(meta.get(t.stem, {"title": t.stem}), id=t.stem, text=str(t), words=len(t.read_text().split()),
+                 note=str(lw.WS / slug / "talk-notes" / f"{t.stem}.md"))
+        out.append(r)
+    return sorted(out, key=lambda r: -r["words"])
+
+
+def talk_main(slug, cmd):
+    rs = talks(slug)
+    todo = [r for r in rs if not Path(r["note"]).exists()]
+    if cmd == "talk-todo":
+        for r in todo:
+            print(json.dumps({k: r.get(k, "") for k in ("id", "title", "channel", "minutes", "words", "url", "text", "note")}))
+    elif cmd == "talk-status":
+        print(f"{slug}: {len(rs)} transcripts | notes {len(rs) - len(todo)}, todo {len(todo)}")
+    else:
+        bad = 0
+        for r in rs:
+            if r in todo:
+                continue
+            t = Path(r["note"]).read_text()
+            if "## Skipped" in t:
+                continue
+            src = flat(Path(r["text"]).read_text())
+            anchors = re.findall(r'\(["\u201c]([^"\u201d]{12,})["\u201d]\)', t)
+            lost = [a for a in anchors if flat(a) not in src]
+            miss = [h for h in TALK_HEADS if h not in t]
+            if miss or len(anchors) < 5 or lost:
+                bad += 1
+                print(f"  {Path(r['note']).name}: missing {miss or 'nothing'}; {len(anchors)} anchors, {len(lost)} not in transcript")
+                for a in lost:
+                    print(f"      not found: {a[:90]}")
+        print(f"{slug}: {bad} talk notes need work")
+
+
 def main():
-    if len(sys.argv) < 3 or sys.argv[2] not in ("todo", "status", "check"):
+    if len(sys.argv) < 3 or sys.argv[2] not in ("todo", "status", "check", "talk-todo", "talk-status", "talk-check"):
         sys.exit(__doc__)
     slug, cmd = sys.argv[1], sys.argv[2]
+    if cmd.startswith("talk-"):
+        return talk_main(slug, cmd)
     rs = rows(slug)
     if cmd == "todo":
         top = int(sys.argv[sys.argv.index("--top") + 1]) if "--top" in sys.argv else len(rs)

@@ -113,3 +113,8 @@ with the text file to read and the card file to write. `status` gives the counts
 miss a heading or carry too few page pointers. The template and rules are in the brain
 (`workspaces/lenses/MOVE-CARD.md`). Works under `holdout` in lens.toml are never listed: they stay unseen
 for the stage 5 test. Texts under 6,000 characters are left out (usually a scanned PDF with no text layer).
+
+Talks get a shorter note, not a card: `lens-moves.py <slug> talk-todo` lists the transcripts without a note,
+`talk-status` counts them, and `talk-check` flags notes that miss a heading or whose anchors (five to ten
+words copied from the transcript, written `("exact words")`) are not in the transcript. Template:
+`workspaces/lenses/TALK-NOTE.md`; notes land in `workspaces/lenses/<slug>/talk-notes/<video id>.md`.
