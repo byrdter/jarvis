@@ -118,3 +118,7 @@ Talks get a shorter note, not a card: `lens-moves.py <slug> talk-todo` lists the
 `talk-status` counts them, and `talk-check` flags notes that miss a heading or whose anchors (five to ten
 words copied from the transcript, written `("exact words")`) are not in the transcript. Template:
 `workspaces/lenses/TALK-NOTE.md`; notes land in `workspaces/lenses/<slug>/talk-notes/<video id>.md`.
+
+Stage 4: `lens-moves.py <slug> lens-check` checks `<slug>/LENS.md`: every bullet cites a real move card
+(`[1989-W123]`) or talk note (`[t:<video id>]`), no held-back work is cited, all headings are present.
+Format: `workspaces/lenses/LENS-FORMAT.md`.

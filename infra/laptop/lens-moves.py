@@ -15,6 +15,9 @@ the cards; this script only says what to read and where to write, and checks the
   lens-moves.py <slug> talk-status      counts: transcripts, notes written, still to do
   lens-moves.py <slug> talk-check       notes that miss a heading, or whose anchors ("exact words") are not
                                         in the transcript (template: workspaces/lenses/TALK-NOTE.md)
+  lens-moves.py <slug> lens-check       <slug>/LENS.md: bullets with no citation, citations that are not a card
+                                        ([1989-W123]) or a talk note ([t:<video id>]), held-back works cited,
+                                        missing headings (format: workspaces/lenses/LENS-FORMAT.md)
 
 Left out of `todo`: works listed under `holdout` in lens.toml (kept unseen for the stage 5 test), works
 under `moves_skip`, and texts shorter than 6,000 characters (letters, one-page notes).
@@ -139,10 +142,53 @@ def talk_main(slug, cmd):
         print(f"{slug}: {bad} talk notes need work")
 
 
+LENS_HEADS = ["## In one paragraph", "## How they pick problems", "## How they frame the puzzle",
+              "## Design and data", "## Evidence standard", "## The leap", "## What they reject or distrust",
+              "## Working habits", "## How the thinking changed", "## Where a critic pushes",
+              "## Questions this lens asks of a new idea", "## Gaps"]
+
+
+def lens_check(slug):
+    f = lw.WS / slug / "LENS.md"
+    if not f.exists():
+        sys.exit(f"{slug}: no LENS.md yet")
+    t = f.read_text()
+    hold = set(tomllib.loads((lw.WS / slug / "lens.toml").read_text()).get("holdout", []))
+    cards = {p.stem for p in (lw.WS / slug / "moves").glob("*.md")}
+    notes = {p.stem for p in (lw.WS / slug / "talk-notes").glob("*.md")}
+    bad, used, head = [], set(), ""
+    for i, line in enumerate(t.splitlines(), 1):
+        if line.startswith("## "):
+            head = line.strip()
+        cites = re.findall(r"\[(t:[\w-]+|\d{4}-W\d+)\]", line)
+        for c in cites:
+            used.add(c)
+            if c.startswith("t:"):
+                if c[2:] not in notes:
+                    bad.append(f"line {i}: no talk note {c}")
+            elif c not in cards:
+                bad.append(f"line {i}: no move card {c}")
+            elif c.split("-")[1] in hold:
+                bad.append(f"line {i}: held-back work cited {c}")
+        if line.lstrip().startswith(("- ", "* ")) and not cites and head not in ("## Gaps", "## In one paragraph"):
+            bad.append(f"line {i}: bullet with no citation: {line.strip()[:70]}")
+        if re.search(r"\bwould (say|think|argue|believe|ask|want|reject)\b", line):
+            bad.append(f"line {i}: predicts the scholar: {line.strip()[:70]}")
+    bad += [f"missing heading {h}" for h in LENS_HEADS if h not in t]
+    for b in bad:
+        print("  " + b)
+    nc, nt = len([u for u in used if not u.startswith("t:")]), len([u for u in used if u.startswith("t:")])
+    print(f"{slug}: {len(t.split())} words, cites {nc} of {len(cards)} cards and {nt} of {len(notes)} talk notes; "
+          f"{len(bad)} problems")
+
+
 def main():
-    if len(sys.argv) < 3 or sys.argv[2] not in ("todo", "status", "check", "talk-todo", "talk-status", "talk-check"):
+    cmds = ("todo", "status", "check", "talk-todo", "talk-status", "talk-check", "lens-check")
+    if len(sys.argv) < 3 or sys.argv[2] not in cmds:
         sys.exit(__doc__)
     slug, cmd = sys.argv[1], sys.argv[2]
+    if cmd == "lens-check":
+        return lens_check(slug)
     if cmd.startswith("talk-"):
         return talk_main(slug, cmd)
     rs = rows(slug)
