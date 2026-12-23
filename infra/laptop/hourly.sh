@@ -10,6 +10,11 @@ PY=/opt/homebrew/bin/python3
 "$PY" "$HERE/yt-transcribe.py"
 # (2026-12-17) No memory copy any more: Claude's notebook lives in the brain itself
 # (jarvis-brain/notebooks/claude, linked from ~/.claude/projects/...-jarvis/memory).
+# Tell the server which engine commit the laptop runs, so the 10:00 brief can say when it's behind.
+# Never pulls code itself (Terry, 2026-12-23). Written only when it changes, so it doesn't add hourly commits.
+STATUS="$HOME/code/jarvis-brain/status/laptop-code.txt"; mkdir -p "$(dirname "$STATUS")"
+NOW="$(git -C "$HERE/../.." rev-parse HEAD 2>/dev/null) $(git -C "$HERE/../.." status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
+[ "$NOW" = "$(cat "$STATUS" 2>/dev/null)" ] || echo "$NOW" > "$STATUS"
 bash "$HOME/code/jarvis-brain/scripts/brain-sync.sh" || true
 "$PY" "$HERE/brain-ask.py" index || true
 # 4. Library journal PDFs (EBSCO): last, because a run can take most of an hour at human pace.

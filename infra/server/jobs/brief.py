@@ -21,6 +21,31 @@ def git_log(repo, since: str) -> str:
     return r.stdout.strip() or "(no commits)"
 
 
+def laptop_code_line() -> str | None:
+    """One line when the laptop's copy of the engine is behind GitHub. The laptop never pulls code on its
+    own (Terry, 2026-12-23: he decides what runs there); its hourly job writes `<sha> <dirty files>` to
+    status/laptop-code.txt in the brain, and the brief compares that with origin/main here."""
+    f = BRAIN / "status" / "laptop-code.txt"
+    if not f.exists():
+        return None
+    try:
+        sha, dirty = (f.read_text().split() + ["0"])[:2]
+        subprocess.run(["git", "-C", str(ENGINE), "fetch", "-q"], capture_output=True, timeout=60)
+        known = subprocess.run(["git", "-C", str(ENGINE), "cat-file", "-e", f"{sha}^{{commit}}"],
+                               capture_output=True, timeout=10).returncode == 0
+        if not known:
+            return f"💻 Laptop code is on a commit GitHub doesn't have ({sha[:7]}): push it from the laptop."
+        n = int(subprocess.run(["git", "-C", str(ENGINE), "rev-list", "--count", f"{sha}..origin/main"],
+                               capture_output=True, text=True, timeout=10).stdout.strip() or 0)
+    except Exception as e:
+        log(JOB, f"laptop code check failed: {e}")
+        return None
+    if not n:
+        return None
+    note = f" (it has {dirty} unsaved file change(s), so check before pulling)" if dirty != "0" else ""
+    return f"💻 Laptop code is {n} commit{'s' if n != 1 else ''} behind: run `git pull` in ~/code/jarvis when you're back{note}."
+
+
 def send_watch_list() -> None:
     """New videos from the channels Terry follows, as a second message after the brief."""
     queue = read_state("watch-new", [])
@@ -68,6 +93,8 @@ def main(force: bool) -> int:
     text, removed = safe_links(text, "\n".join([*gh, added_txt]))
     if removed:
         log(JOB, f"LINK GUARD removed {len(removed)} link(s) not in the data: {', '.join(removed)[:300]}")
+    if line := laptop_code_line():
+        text += "\n\n" + line
     tg_send(text)
     send_watch_list()
     write_state(JOB, {"last_sent": today})
