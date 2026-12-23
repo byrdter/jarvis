@@ -105,3 +105,11 @@ paging, so the script pages by number.
 **One-click re-sign-in (2026-12-22, Terry's OK):** when the hourly run finds the EBSCO window signed out, it clicks "Sign in to your institution" once before alerting. The library's single sign-on is usually still good, so the click alone signs back in. It never types: if a password or code field appears it stops and sends the usual alert. Each attempt is logged as `sign-in: ...` in `ebsco.log`. Not yet seen working on a real expiry.
 
 **Lens talks and interviews (2026-12-22):** `lens-talks.py <slug|all> find` searches YouTube for the scholar's name (and any `aka` in lens.toml) with eleven terms such as interview, lecture and keynote, keeps videos of 8 minutes to 3 hours that name them, and writes `raw/research/lenses/<slug>/talks.jsonl` plus `workspaces/lenses/<slug>/TALKS.md`. Named in the title = use; named only in the description = maybe. `talks_skip` and `talks_add` in lens.toml record the picks (commentary by others, namesakes and recuts out; untitled appearances in). `fetch` transcribes the picks with local whisper (same path as `yt-transcribe.py`) into `raw/research/lenses/<slug>/talks/<video id>.md`, 15 to 30 seconds apart, and stops if YouTube refuses.
+
+## Lens move cards (stage 3)
+
+`lens-moves.py <slug> todo [--top N]` lists the held works that still need a move card, most cited first,
+with the text file to read and the card file to write. `status` gives the counts; `check` flags cards that
+miss a heading or carry too few page pointers. The template and rules are in the brain
+(`workspaces/lenses/MOVE-CARD.md`). Works under `holdout` in lens.toml are never listed: they stay unseen
+for the stage 5 test. Texts under 6,000 characters are left out (usually a scanned PDF with no text layer).

@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Move cards for a research lens: which held works still need one, and where each text is.
+
+A move card is one page per work: the puzzle, why it was worth asking, the design, the evidence standard
+and the leap (jarvis-brain/workspaces/lenses/MOVE-CARD.md is the template and the rules). A model writes
+the cards; this script only says what to read and where to write, and checks the result.
+
+  lens-moves.py <slug> todo [--top N]   held works without a card, most cited first, as JSON lines:
+                                        id, year, cited_by, title, venue, text (file to read), card (file to write)
+  lens-moves.py <slug> status           counts: held, held back for the test, cards written, still to do
+  lens-moves.py <slug> check            cards that miss a required heading or have no page/section pointers
+
+Left out of `todo`: works listed under `holdout` in lens.toml (kept unseen for the stage 5 test), works
+under `moves_skip`, and texts shorter than 6,000 characters (letters, one-page notes).
+Text is found three ways: the fetchers' manifests (DOI or title -> raw/research/journals/<code>/<file>.md),
+the lens's own open copies (raw/research/lenses/<slug>/fulltext/<id>.md), and the knowledge base."""
+import importlib.util
+import json
+import re
+import sys
+import tomllib
+from pathlib import Path
+
+HERE = Path(__file__).parent
+spec = importlib.util.spec_from_file_location("lw", HERE / "lens-works.py")
+lw = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(lw)
+
+JOURNALS = lw.BRAIN / "raw/research/journals"
+MIN_CHARS = 6000
+HEADS = ["## Puzzle", "## Why it was worth asking", "## Design", "## Evidence standard", "## The leap",
+         "## Moves"]
+
+
+def texts():
+    """DOI or 't:<title>' -> text file, from every fetcher manifest (longest text wins on a tie)."""
+    out = {}
+    for m in lw.PDFS.rglob("manifest.jsonl"):
+        for line in m.open():
+            rec = json.loads(line)
+            if rec.get("status", "ok") != "ok" or not rec.get("file"):
+                continue
+            f = JOURNALS / rec.get("code", m.parent.relative_to(lw.PDFS).as_posix()) / (Path(rec["file"]).stem + ".md")
+            if not f.exists():
+                continue
+            for k in (lw.norm_doi(rec.get("doi")), "t:" + lw.norm_title(rec.get("title"))[:60]):
+                if k and k != "t:" and (k not in out or f.stat().st_size > out[k].stat().st_size):
+                    out[k] = f
+    return out
+
+
+def find(slug, r, tx, kb):
+    own = lw.RAW / slug / "fulltext" / f"{r['id']}.md"
+    if own.exists():
+        return own
+    dois = [lw.norm_doi(r.get("doi"))] + [lw.norm_doi(v.get("doi")) for v in r.get("versions") or [] if isinstance(v, dict)]
+    for k in [d for d in dois if d] + ["t:" + lw.norm_title(r["title"])[:60]]:
+        if k in tx:
+            return tx[k]
+    for d in [d for d in dois if d] + [r["id"]]:
+        f = lw.KB / "fulltext" / f"{kb.get(d, '')}.md"
+        if kb.get(d) and f.exists():
+            return f
+    return None
+
+
+def rows(slug):
+    conf = tomllib.loads((lw.WS / slug / "lens.toml").read_text())
+    hold, skip = set(conf.get("holdout", [])), set(conf.get("moves_skip", []))
+    tx, (_, kb, _) = texts(), lw.holdings()
+    out = []
+    for line in (lw.RAW / slug / "works.jsonl").open():
+        r = json.loads(line)
+        if r.get("have") not in ("pdf", "text"):
+            continue
+        f = find(slug, r, tx, kb)
+        r["text"] = str(f) if f else ""
+        r["card"] = str(lw.WS / slug / "moves" / f"{r['year']}-{r['id']}.md")
+        r["state"] = ("holdout" if r["id"] in hold else "skip" if r["id"] in skip else "no-text" if not f else
+                      "short" if f.stat().st_size < MIN_CHARS else "done" if Path(r["card"]).exists() else "todo")
+        out.append(r)
+    return sorted(out, key=lambda r: -r["cited_by"])
+
+
+def main():
+    if len(sys.argv) < 3 or sys.argv[2] not in ("todo", "status", "check"):
+        sys.exit(__doc__)
+    slug, cmd = sys.argv[1], sys.argv[2]
+    rs = rows(slug)
+    if cmd == "todo":
+        top = int(sys.argv[sys.argv.index("--top") + 1]) if "--top" in sys.argv else len(rs)
+        for r in [r for r in rs if r["state"] == "todo"][:top]:
+            print(json.dumps({k: r[k] for k in ("id", "year", "cited_by", "title", "venue", "text", "card")}))
+    elif cmd == "status":
+        n = {}
+        for r in rs:
+            n[r["state"]] = n.get(r["state"], 0) + 1
+        print(f"{slug}: {len(rs)} held | " + ", ".join(f"{k} {v}" for k, v in sorted(n.items())))
+        for r in rs:
+            if r["state"] == "no-text":
+                print(f"  no text found: {r['year']} {r['title'][:80]}")
+    else:
+        bad = 0
+        for r in rs:
+            if r["state"] != "done":
+                continue
+            t = Path(r["card"]).read_text()
+            miss = [h for h in HEADS if h not in t]
+            ptrs = len(re.findall(r"\((?:p\.|pp\.|sec\.|§|Table|Figure|abstract|intro|discussion|conclusion)[^)]*\)", t, re.I))
+            if miss or ptrs < 5:
+                bad += 1
+                print(f"  {Path(r['card']).name}: missing {miss or 'nothing'}; {ptrs} pointers")
+        print(f"{slug}: {bad} cards need work")
+
+
+if __name__ == "__main__":
+    main()
