@@ -9,6 +9,7 @@ the cards; this script only says what to read and where to write, and checks the
                                         id, year, cited_by, title, venue, text (file to read), card (file to write)
   lens-moves.py <slug> status           counts: held, held back for the test, cards written, still to do
   lens-moves.py <slug> check            cards that miss a required heading or have no page/section pointers
+                                        (a `## Skipped` card is fine as it is)
 
 Left out of `todo`: works listed under `holdout` in lens.toml (kept unseen for the stage 5 test), works
 under `moves_skip`, and texts shorter than 6,000 characters (letters, one-page notes).
@@ -105,6 +106,8 @@ def main():
             if r["state"] != "done":
                 continue
             t = Path(r["card"]).read_text()
+            if "## Skipped" in t:
+                continue
             miss = [h for h in HEADS if h not in t]
             ptrs = len(re.findall(r"\((?:p\.|pp\.|sec\.|§|Table|Figure|abstract|intro|discussion|conclusion)[^)]*\)", t, re.I))
             if miss or ptrs < 5:
