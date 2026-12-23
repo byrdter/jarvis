@@ -120,13 +120,23 @@ def try_sign_in(pg):
     return ok
 
 
+def launch_window():
+    """Start the dedicated EBSCO Chrome window if it isn't running. True once it answers."""
+    if chrome_up():
+        return True
+    PROFILE.mkdir(parents=True, exist_ok=True)
+    subprocess.Popen([CHROME, f"--user-data-dir={PROFILE}", f"--remote-debugging-port={PORT}",
+                      "--no-first-run", "--no-default-browser-check", f"{BASE}/c/{opid()}/search"],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    for _ in range(15):
+        time.sleep(2)
+        if chrome_up():
+            return True
+    return False
+
+
 def cmd_open(_):
-    if not chrome_up():
-        PROFILE.mkdir(parents=True, exist_ok=True)
-        subprocess.Popen([CHROME, f"--user-data-dir={PROFILE}", f"--remote-debugging-port={PORT}",
-                          "--no-first-run", "--no-default-browser-check", f"{BASE}/c/{opid()}/search"],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-        time.sleep(5)
+    launch_window()
     cmd_status(None)
 
 
@@ -373,7 +383,11 @@ def cmd_run_queue(a):
     if not queue:
         return
     if not chrome_up():
-        return notify_once("Library downloads are paused: the EBSCO window is closed. Ask JARVIS to \"open EBSCO\", then sign in to the library there.")
+        # Closed window: reopen it ourselves (Terry, 2026-12-23); the one-click sign-in below does the rest.
+        log("run-queue: EBSCO window was closed; reopening it")
+        if not launch_window():
+            return notify_once("Library downloads are paused: the EBSCO window is closed and wouldn't reopen. Ask JARVIS to \"open EBSCO\", then sign in to the library there.")
+        time.sleep(8)  # let the search page load before checking the sign-in
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
         pg = page(p)

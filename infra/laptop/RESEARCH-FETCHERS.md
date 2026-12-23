@@ -12,7 +12,7 @@ Full-text PDFs of top journals come from Terry's university library access, fetc
 everything else is automatic: `hourly.sh` runs `run-queue`, which works through the journal queue in
 `~/.config/jarvis/ebsco.json` at human pace (12-30 s apart, 150 PDFs/day cap, the library license bans
 bulk downloading), puts PDFs in `~/JARVIS-Research/licensed-pdfs/<CODE>/` and text in
-`jarvis-brain/raw/research/journals/<CODE>/`. When the window is closed or the sign-in has expired it messages
+`jarvis-brain/raw/research/journals/<CODE>/`. When the window is closed it reopens it (2026-12-23); when the sign-in has expired it clicks "Sign in to your institution" once; if either fails it messages
 Terry on Telegram once a day. **When Terry says "open EBSCO":** run `python3 -P infra/laptop/ebsco-fetch.py open`
 and tell him to click "Sign in to your institution" in that window. It stops on any challenge page; never
 try to get around one. EBSCO names some journals differently (e.g. "Information Systems Research (INFORMS)"); search by ISSN
