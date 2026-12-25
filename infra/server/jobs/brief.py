@@ -47,12 +47,12 @@ def laptop_code_line() -> str | None:
 
 
 def send_watch_list() -> None:
-    """New videos from the channels Terry follows, as a second message after the brief."""
+    """New videos from the channels Terry follows, and research-watch stories, as a second message after the brief."""
     queue = read_state("watch-new", [])
     if not queue:
         return
     lines = [f"{v['id']} · {v['channel']}: {v['title']}\n{v['url']}" for v in queue]
-    tg_send("📺 New from your channels\n\n" + "\n\n".join(lines) +
+    tg_send("📺 New from your channels and the research watch\n\n" + "\n\n".join(lines) +
             "\n\nReply 'keep 12' (any number above) to save one to the brain. The rest clear out in 7 days.")
     write_state("watch-new", [])
 

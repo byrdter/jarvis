@@ -130,13 +130,20 @@ def enrich_page(it):
 
 
 def k_hn(src):
-    since = int((datetime.now(timezone.utc) - timedelta(days=1)).timestamp())
-    q = urllib.parse.urlencode({"tags": "story", "hitsPerPage": 100,
-                                "numericFilters": f"points>={src.get('min_points', 150)},created_at_i>{since}"})
-    hits = json.loads(fetch(f"https://hn.algolia.com/api/v1/search?{q}"))["hits"]
+    """Top stories filtered by AI words; or, with `queries`, stories whose title has every word of any one query."""
+    since = int((datetime.now(timezone.utc) - timedelta(days=int(src.get("days", 1)))).timestamp())
+    base = {"tags": "story", "hitsPerPage": 100,
+            "numericFilters": f"points>={src.get('min_points', 150)},created_at_i>{since}"}
+    queries = src.get("queries")
+    searches = [{**base, "query": q, "restrictSearchableAttributes": "title", "typoTolerance": "false"}
+                for q in queries] if queries else [base]
+    hits = {}
+    for s in searches:
+        for h in json.loads(fetch(f"https://hn.algolia.com/api/v1/search?{urllib.parse.urlencode(s)}"))["hits"]:
+            hits[h["objectID"]] = h
     out = []
-    for h in sorted(hits, key=lambda h: -h.get("points", 0)):
-        if not AI_WORDS.search(h.get("title", "")):
+    for h in sorted(hits.values(), key=lambda h: -h.get("points", 0)):
+        if not queries and not AI_WORDS.search(h.get("title", "")):
             continue
         disc = f"https://news.ycombinator.com/item?id={h['objectID']}"
         out.append(item(h["objectID"], h["title"], h.get("url") or disc, iso(h.get("created_at", "")),
