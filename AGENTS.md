@@ -19,6 +19,7 @@ This file only routes. Read the one row that matches the task, then only what it
 | Research papers, "open EBSCO", publishers, Tier 3 | `infra/laptop/RESEARCH-FETCHERS.md` and `~/code/jarvis-brain/workspaces/ai-absorption/START-HERE.md` |
 | A research lens (a scholar's way of thinking, as a plain-text file) | `~/code/jarvis-brain/workspaces/lenses/START-HERE.md`; works list: `infra/laptop/lens-works.py` |
 | A second opinion, "ask the council" | `.agents/skills/council/SKILL.md` (Codex and Gemini, on subscriptions; never a paid API key) |
+| A Telegram voice note (`attachment_kind="voice"`) | `download_attachment`, then `~/code/jarvis/infra/server/transcribe.py <path>` (local Whisper, nothing leaves the server; setup: `infra/server/setup-whisper.sh`). Answer it and quote the transcript in one line so Terry can catch a mishearing |
 | Where a fact should be saved | `docs/MEMORY.md` |
 | How the pieces fit, folders, paths, past phases | `docs/ARCHITECTURE.md` |
 | The server (health, timers, deploys) | `docs/jarvis-2.0/SERVER-PLAN.md`; health check: `python3 ~/bin/jarvis-jobs/preflight.py` |
