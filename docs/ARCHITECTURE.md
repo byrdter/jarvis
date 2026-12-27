@@ -126,13 +126,13 @@ Phases 0–3B are complete. Full details in [`archive/engine-leftovers/PHASES-AR
 
 
 
-## Council: second opinions from Codex (2026-12-16)
+## Council: second opinions from Codex and Gemini (Gemini added 2026-12-27)
 
 When Terry asks for a second opinion, "ask the council", or consensus across models, follow
 `.agents/skills/council/SKILL.md` (linked into `~/.claude/skills/council`). `council.py` sends one
-neutral prompt to Codex; Claude records its own answer first, then reports both verdicts,
-disagreements in Codex's own words, and its synthesis last, labeled as Claude's. **Codex only:** no
-Gemini (Google dropped its CLI for personal sign-ins and Terry won't pay for the API). Don't propose it.
+neutral prompt to both; Claude records its own answer first, then reports all three verdicts,
+disagreements in the jurors' own words, and its synthesis last, labeled as Claude's. Gemini runs through
+Google's Antigravity CLI (`agy`) on Terry's Google sign-in. Subscriptions only: never propose a paid API key.
 
 ## Searching the brain (2026-11-17)
 

@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""council.py: get an independent second opinion from Codex on a question.
+"""council.py: get independent second opinions from Codex and Gemini on a question.
 
-Codex is the only active juror (Terry, 2026-12-16: no Gemini, since Google dropped the Gemini
-CLI for personal sign-ins and he won't pay for API access). The Gemini runner stays in the
-file, off by default, in case that changes. The juror gets a neutral prompt and never learns
-what Claude thinks. Answers are saved word for word so Claude's synthesis can be checked
-against them.
+Both run on Terry's subscriptions, never an API key: Codex through `codex exec`, Gemini through
+Google's Antigravity CLI (`agy`, added 2026-12-27). Each juror gets the same neutral prompt and
+never learns what Claude or the other juror thinks. Answers are saved word for word so Claude's
+synthesis can be checked against them.
 
 Usage:
-  council.py "question"                       # Codex
+  council.py "question"                       # Codex and Gemini
   council.py --file brief.md                  # question from a file
   council.py "question" --context a.md b.py   # attach files (pasted into the prompt)
-  council.py --check                          # is Codex reachable right now
+  council.py --check                          # which jurors are reachable right now
 
-Output: ~/.local/share/jarvis/council/<stamp>-<slug>/{question.md,codex.md}
+Output: ~/.local/share/jarvis/council/<stamp>-<slug>/{question.md,codex.md,gemini.md}
 """
 from __future__ import annotations
 
 import argparse
 import concurrent.futures as cf
 import datetime as dt
+import json
 import os
 import re
 import shutil
@@ -29,19 +29,19 @@ import tempfile
 from pathlib import Path
 
 CODEX_MODEL = os.environ.get("COUNCIL_CODEX_MODEL", "gpt-6.1-sol")
-GEMINI_MODEL = os.environ.get("COUNCIL_GEMINI_MODEL", "")  # empty = Gemini CLI default
+GEMINI_MODEL = os.environ.get("COUNCIL_GEMINI_MODEL", "gemini-4-neon-high")  # list: agy models
 OUT_ROOT = Path.home() / ".local/share/jarvis/council"
 MAX_CONTEXT_CHARS = 200_000
 
 # The words each panel member gets; {question} is filled in. Edit frame.md, not this file.
 FRAME = (Path(__file__).resolve().parent / "frame.md").read_text().removesuffix("\n")
 
-GEMINI_DEAD_SIGNS = (
-    "no longer supported",
-    "Please set an Auth method",
-    "migrate to the Antigravity",
-    "GEMINI_API_KEY",
-)
+# Gemini judges the prompt and may research the web. It gets no files, no shell, no connectors.
+# In Antigravity a deny rule beats every allow rule in every mode.
+GEMINI_SETTINGS = {"permissions": {
+    "allow": ["read_url(*)"],
+    "deny": ["write_file(*)", "read_file(*)", "command(*)", "mcp(*)", "execute_url(*)", "download_url(*)"],
+}}
 
 
 def build_prompt(question: str, context_files: list[str]) -> str:
@@ -85,35 +85,32 @@ def run_codex(prompt: str, workdir: Path, timeout: int) -> tuple[bool, str]:
 
 
 def run_gemini(prompt: str, workdir: Path, timeout: int) -> tuple[bool, str]:
-    if not shutil.which("gemini"):
-        return False, "gemini CLI not found on PATH."
-    cmd = ["gemini", "--skip-trust", "--approval-mode", "plan", "-o", "text", "-p", prompt]
-    if GEMINI_MODEL:
-        cmd[1:1] = ["-m", GEMINI_MODEL]
-    env = {**os.environ, "GEMINI_CLI_TRUST_WORKSPACE": "true", "NO_COLOR": "1"}
+    """Gemini through Google's Antigravity CLI, on the signed-in Google plan (no API key)."""
+    if not shutil.which("agy"):
+        return False, "Antigravity CLI (agy) not found on PATH: brew install --cask antigravity-cli"
+    cmd = [
+        "agy", "--model", GEMINI_MODEL, "--settings", json.dumps(GEMINI_SETTINGS),
+        "--mode", "accept-edits", "--disable-slash-commands",
+        "--output-format", "json", "--print-timeout", f"{timeout}s", "-p", prompt,
+    ]
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
-                           cwd=workdir, env=env, stdin=subprocess.DEVNULL)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout + 15,
+                           cwd=workdir, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         return False, f"Gemini timed out after {timeout}s."
-    out = (r.stdout or "").strip()
-    err = (r.stderr or "").strip()
-    blob = out + "\n" + err
-    if any(s in blob for s in GEMINI_DEAD_SIGNS):
-        return False, (
-            "Gemini is not connected. Google no longer serves the Gemini CLI to personal "
-            "Google sign-ins (it says to move to Antigravity). The supported headless route is "
-            "an API key from Google AI Studio saved as GEMINI_API_KEY in ~/.gemini/.env. "
-            "See SKILL.md, 'Connecting Gemini'."
-        )
-    if r.returncode != 0 or not out:
-        tail = (err or out).splitlines()[-8:]
-        return False, f"Gemini failed (exit {r.returncode}):\n" + "\n".join(tail)
-    return True, out
+    try:
+        res = json.loads(r.stdout)
+    except json.JSONDecodeError:
+        res = {}
+    answer = (res.get("response") or "").strip()
+    if r.returncode != 0 or res.get("status") != "SUCCESS" or not answer:
+        why = res.get("error") or "\n".join((r.stderr or r.stdout).strip().splitlines()[-8:])
+        return False, f"Gemini failed (exit {r.returncode}, status {res.get('status')}):\n{why}"
+    return True, answer
 
 
 JURORS = {"codex": run_codex, "gemini": run_gemini}
-DEFAULT_JURORS = ["codex"]  # Gemini off: see module docstring
+DEFAULT_JURORS = ["codex", "gemini"]
 
 
 def slugify(s: str) -> str:
@@ -154,7 +151,7 @@ def main() -> int:
         results = {n: f.result() for n, f in futs.items()}
 
     shutil.rmtree(workdir, ignore_errors=True)
-    model = {"codex": CODEX_MODEL, "gemini": GEMINI_MODEL or "gemini-cli default"}
+    model = {"codex": CODEX_MODEL, "gemini": GEMINI_MODEL}
     for n, (ok, text) in results.items():
         (outdir / f"{n}.md").write_text(f"<!-- {n} ({model[n]}) ok={ok} -->\n{text}\n")
         status = "OK" if ok else "UNAVAILABLE"
