@@ -21,6 +21,7 @@ council = importlib.util.module_from_spec(spec); spec.loader.exec_module(council
 council.GEMINI_SETTINGS = {"permissions": {"allow": [], "deny": [
     "read_url(*)", "write_file(*)", "read_file(*)", "command(*)", "mcp(*)", "execute_url(*)", "download_url(*)"]}}
 ARMS = ["none", "own", "other"]
+KEYS = {"close": {"question", "framing", "design", "finding"}, "quality": {"importance", "originality", "soundness", "sharpness"}}
 NOTOOLS = "Answer from the text here only. Do not use any tool, search the web or read any file.\n\n"
 
 BRIEF = NOTOOLS + """Below is the abstract of a published study. Write a neutral research brief of 60 to 90 words
@@ -182,7 +183,10 @@ def main():
         return run([(out / f"proposals/{p['id']}-{a}.md", lambda p=p, a=a: codex(prompt(p, a))) for p in P for a in ARMS])
     if step == "probe":
         return run([(out / f"probe/{p['id']}-{n}.json", lambda p=p, f=f: as_json(f, PROBE + brief(p)))
-                    for p in P for n, f in (("codex", codex), ("gemini", gemini))])
+                    for p in P for n, f in (("codex", codex), ("gemini", gemini))]
+                   # the lens can give the scholar away even with names stripped, so ask the proposal writer again with it
+                   + [(out / f"probe/{p['id']}-codex-with-lens.json", lambda p=p: as_json(
+                       codex, PROBE + brief(p) + "\n\nA GUIDE TO HOW ONE OF ITS AUTHORS WORKS:\n" + clean_lens(p["slug"]))) for p in P])
     if step == "judge":
         jobs = []
         for p in P:
@@ -190,8 +194,10 @@ def main():
                 body = "\n\n".join(f"PROPOSAL {l}:\n{(out / 'proposals' / (p['id'] + '-' + a + '.md')).read_text()}" for l, a in zip("ABC", o))
                 for kind, tpl in (("close", CLOSE), ("quality", QUALITY)):
                     q = tpl.format(brief=brief(p), abstract=p["abstract"]) + body
-                    def check(j):
-                        assert sorted(j["ranking"]) == ["A", "B", "C"] and all(len(j[x]) == 4 for x in "ABC"), "bad shape"
+                    def check(j, keys=KEYS[kind]):
+                        assert sorted(j["ranking"]) == ["A", "B", "C"], "bad ranking"
+                        for x in "ABC":
+                            assert set(j[x]) == keys and all(0 <= float(v) <= 10 for v in j[x].values()), "bad scores"
                     jobs.append((out / f"judge/{p['id']}-{kind}-{i}.json", lambda q=q, c=check: as_json(gemini, q, c)))
         return run(jobs, 10)
     if step == "score":
