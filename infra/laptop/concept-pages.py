@@ -12,7 +12,7 @@ more than their cards (`check`). Its verdicts are never applied automatically.
 
 Usage:
   concept-pages.py build <ID>... | --all [--model opus] [--jobs 3]   write library/concepts/<ID>-<slug>.md
-  concept-pages.py check <ID>... | --all [--model gpt-5.6-terra]     Codex audit -> concepts/.checks/, CHECKS.md
+  concept-pages.py check <ID>... | --all [--model gpt-6.1-terra]     Codex audit -> concepts/.checks/, CHECKS.md
   concept-pages.py revise <ID>... | --all [--model opus]           Claude fixes or answers each Codex flag
   concept-pages.py index                                             rebuild library/concepts/README.md
 
@@ -313,7 +313,7 @@ def main():
     b = sub.add_parser("build"); b.add_argument("ids", nargs="*"); b.add_argument("--all", action="store_true")
     b.add_argument("--model", default="opus"); b.add_argument("--jobs", type=int, default=3)
     c = sub.add_parser("check"); c.add_argument("ids", nargs="*"); c.add_argument("--all", action="store_true")
-    c.add_argument("--model", default="gpt-5.6-terra"); c.add_argument("--jobs", type=int, default=2)
+    c.add_argument("--model", default="gpt-6.1-terra"); c.add_argument("--jobs", type=int, default=2)
     v = sub.add_parser("revise"); v.add_argument("ids", nargs="*"); v.add_argument("--all", action="store_true")
     v.add_argument("--model", default="opus"); v.add_argument("--jobs", type=int, default=3)
     sub.add_parser("index")

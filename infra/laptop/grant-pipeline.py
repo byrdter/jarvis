@@ -7,7 +7,7 @@ Each proposal lives in workspaces/ai-absorption/grants/<slug>/.
 
   grant-pipeline.py new <slug>                       make the folder with call/ and a brief template
   grant-pipeline.py run <slug> 01|02|03|04 [--unapproved] [--model opus]
-  grant-pipeline.py check <slug> [--no-codex] [--codex-model gpt-5.6-terra]
+  grant-pipeline.py check <slug> [--no-codex] [--codex-model gpt-6.1-terra]
   grant-pipeline.py final <slug>                     copy the submission draft to 06-final.md (never overwrites)
   grant-pipeline.py status <slug>
 
@@ -426,7 +426,7 @@ def main():
     ap.add_argument("--model", default="opus")
     ap.add_argument("--unapproved", action="store_true")
     ap.add_argument("--no-codex", action="store_true")
-    ap.add_argument("--codex-model", default="gpt-5.6-terra")
+    ap.add_argument("--codex-model", default="gpt-6.1-terra")
     a = ap.parse_args()
     if a.cmd == "new":
         new(a.slug)

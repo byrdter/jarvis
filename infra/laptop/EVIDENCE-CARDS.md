@@ -30,7 +30,7 @@ The model's own sense of how sure it is plays no part.
 
 The script's checks catch invented quotes and numbers. They can't catch a claim that quotes the paper
 correctly but overstates it, a wrong study design, or a poor ontology node. Terry can't check those
-from memory across hundreds of papers, so a different model family does: Codex (`gpt-5.6-terra`, free
+from memory across hundreds of papers, so a different model family does: Codex (`gpt-6.1-terra`, free
 on Terry's ChatGPT plan) reads the paper in a read-only sandbox and grades each sampled card. It grades
 the claim, mechanism and boundaries as supported / partly / not_supported, the effect size, sample and
 design as correct / wrong, and the node fit as good / acceptable / poor. It also gives an overall verdict

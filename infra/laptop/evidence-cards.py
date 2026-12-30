@@ -436,7 +436,7 @@ def main():
     c = sub.add_parser("extract"); c.add_argument("ids", nargs="+"); c.add_argument("--model", default="opus")
     sub.add_parser("review")
     x = sub.add_parser("crosscheck"); x.add_argument("cards", nargs="*"); x.add_argument("--sample", type=int, default=10)
-    x.add_argument("--model", default="gpt-5.6-terra"); x.add_argument("--alert", action="store_true")
+    x.add_argument("--model", default="gpt-6.1-terra"); x.add_argument("--alert", action="store_true")
     a_ = ap.parse_args()
     os.makedirs(CARDS, exist_ok=True)
     nodes, papers = ontology(), paper_index()
