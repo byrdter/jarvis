@@ -39,6 +39,8 @@ LIC_DIR = f"{RES}/journals"
 CARDS = f"{RES}/evidence-cards"
 T3_PAPERS = f"{RES}/tier3/papers.jsonl"     # openly licensed evaluations (tier3-collect.py)
 T3_DIR = f"{RES}/tier3/fulltext"
+CONF_CATALOG = f"{RES}/ai-absorption/icis"   # AIS conference papers: titles and abstracts (public metadata feed)
+CONF_DIR = f"{LIC_DIR}/AISEL"                # their texts, filed by aisel-file.py from Terry's downloads
 WS = f"{BRAIN}/workspaces/ai-absorption"   # the instructions and judgment calls, as plain files (START-HERE.md)
 SCHEMA_VERSION = 1
 MAX_CHARS = 180_000          # ~45k tokens; longer texts are cut (references usually sit at the end)
@@ -104,6 +106,14 @@ def paper_index():
     if os.path.exists(T3_PAPERS):
         for p in map(json.loads, open(T3_PAPERS)):
             idx[p["id"]] = dict(p, tier3=True)
+    for f in glob.glob(f"{CONF_CATALOG}/*.jsonl"):   # conference papers have no OpenAlex id or DOI; id = icis2026-1317
+        for r in map(json.loads, open(f, encoding="utf-8")):
+            sid = r["id"].split(":")[-1]
+            m = re.match(r"([a-z]+)(\d{4})-", sid)
+            if m and os.path.exists(f"{CONF_DIR}/{sid}.md"):
+                idx[sid] = {"id": sid, "doi": r["url"], "journal": m.group(1).upper(),
+                            "year": int(m.group(2)), "title": r["title"].strip(), "conf": True,
+                            "authors": [" ".join(reversed([x.strip() for x in a.split(",", 1)])) for a in r["authors"]]}
     return idx
 
 
@@ -124,6 +134,8 @@ def source(p):
     if p.get("tier3"):   # license comes from the collector's record (OpenAlex location), never guessed
         t3 = f"{T3_DIR}/{p['id']}.md"
         return (t3, p["license"]) if os.path.exists(t3) else (None, None)
+    if p.get("conf"):    # AIS holds the copyright; Terry's own download, so internal use only
+        return f"{CONF_DIR}/{p['id']}.md", "paywalled_internal_only"
     oa = f"{OA_DIR}/{p['id']}.md"
     doi = (p.get("doi") or "").lower().replace("https://doi.org/", "")
     if doi in licensed_by_doi():
